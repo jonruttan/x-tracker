@@ -53,8 +53,9 @@
 ; 27 the first of the places a song playing plays, and for the spectrum
 ; of the song as it is heard (player-spectrum), 28 the plan of its
 ; transform, 29 the frames of the last two blocks rendered and 30 the
-; bands of each block, ((CLOCK . BANDS) ...), the latest first; and 31
-; whether a song played once has reached the last row of its tail.
+; bands of each block, ((CLOCK . BANDS) ...), the latest first; 31
+; whether a song played once has reached the last row of its tail; and
+; 32 whether the spectrum is taken (player-spectrum-on!).
 
 (module tracker/player)
 
@@ -190,7 +191,8 @@
   (fn (_ front waves)
     (Mixer jit!)
     (List for-each player-give! waves)
-    (def p (Vector make 32 ()))
+    (def p (Vector make 33 ()))
+    (%pl-put! p 32 #f)
     (%pl-put! p 0 front)
     (unless (null? front) (%pl-put! p 1 (front audio-open %pl-rate 2)))
     (%pl-put! p 6 0)
@@ -731,17 +733,28 @@
 ; speaker, and the one sounding.
 (def %pl-spectra-kept (+ 2 (int/ %pl-ahead (* 4 %pl-block))))
 
-; P's spectrum begun again: its plan made the first time, the frames
-; before the first block silent, no bands yet.  It is taken only where
-; the transform's kernels are compiled (Frequency jit!): on the pure
-; ones a transform took seconds, against a block's 23 ms.
+; P's spectrum taken from the next block rendered on when ON, and none
+; when it is #f: the Info page shows it, and a song played elsewhere
+; does not pay for it.  Turned on, its plan is made the first time and
+; it begins again.  It is taken only where the transform's kernels are
+; compiled (Frequency jit!): on the pure ones a transform took seconds,
+; against a block's 23 ms.
+(def player-spectrum-on!
+  (fn (_ p on)
+    (when (if on (not (%pl-get p 32)) #f)
+      (do (when (null? (%pl-get p 28))
+            (do (import x/num/frequency)
+                (%pl-put! p 28 (if (Frequency jit!) (Frequency plan %pl-points) #f))
+                (%pl-put! p 29 (str-make (* 4 %pl-points)))))
+          (%pl-spectrum-start! p)))
+    (%pl-put! p 32 on)
+    p))
+
+; P's spectrum begun again: the frames before the next block silent, no
+; bands yet.
 (def %pl-spectrum-start!
   (fn (_ p)
-    (when (null? (%pl-get p 28))
-      (do (import x/num/frequency)
-          (%pl-put! p 28 (if (Frequency jit!) (Frequency plan %pl-points) #f))
-          (%pl-put! p 29 (str-make (* 4 %pl-points)))))
-    (mem-set (str->ptr (%pl-get p 29)) 0 (* 4 %pl-points))
+    (unless (null? (%pl-get p 29)) (mem-set (str->ptr (%pl-get p 29)) 0 (* 4 %pl-points)))
     (%pl-put! p 30 ())))
 
 ; The block B just rendered taken into P's spectrum: the frames of the
@@ -749,7 +762,7 @@
 ; record with the frame B starts at, where the window is at its height.
 (def %pl-spectrum!
   (fn (_ p b)
-    (when (%pl-get p 28) (%pl-spectrum-of! p b))))
+    (when (if (%pl-get p 32) (%pl-get p 28) #f) (%pl-spectrum-of! p b))))
 
 (def %pl-spectrum-of!
   (fn (_ p b)
@@ -773,14 +786,15 @@
 
 ; The spectrum of the song where it is heard: a level a band, the lowest
 ; band first, each the decibels it is above the quietest a 16-bit sound
-; holds, 0 to (player-spectrum-most); nil when nothing plays or no block
-; is heard yet.  The loudest is a sine at full scale on both channels,
+; holds, 0 to (player-spectrum-most); nil when nothing plays, the
+; spectrum is not on (player-spectrum-on!), or no block taken is heard
+; yet.  The loudest is a sine at full scale on both channels,
 ; added as the transform takes them (2 x 32767), in the one bin: through
 ; the Hann window, whose sum over N points is N/2, half of it at the
 ; sine's frequency and half at its mirror, (2 x 32767 x N/4)^2.
 (def player-spectrum
   (fn (_ p)
-    (if (not (%pl-get p 9)) ()
+    (if (if (%pl-get p 9) (not (%pl-get p 32)) #t) ()
       (do (def heard (- (Mixer clock (%pl-get p 2)) (int/ ((%pl-get p 0) audio-queued (%pl-get p 1)) 4)))
           (def e (List find (fn (_ e) (not (< heard (first e)))) (%pl-get p 30)))
           (if (null? e) () (%pl-levels (rest e)))))))
@@ -834,4 +848,4 @@
   player-waves player-waves! player-wave? player-tension player-pace player-volume player-volume! player-hears?
   player-mute! player-solo! player-muted? player-soloed? player-unmute! player-loop! player-loop player-render!
   player-pcm player-pcm! player-edited player-wav player-sampled player-pattern player-voices player-order-loop! player-order-loop
-  player-spectrum player-spectrum-most)
+  player-spectrum player-spectrum-most player-spectrum-on!)

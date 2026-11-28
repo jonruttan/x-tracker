@@ -122,11 +122,16 @@ spec-play!.  Nothing here opens an audio device.
 
 ## the spectrum
 
-### the spectrum is of the block heard, not the last rendered; none while nothing plays
+### the spectrum is of the block heard, not the last rendered; none while nothing plays or it is off
 
 ```tracker
 (def pl (player-open (spec-front) ()))
 (def s (song-parse "(song \"s\" (bpm 240) (rows 4)\n  (instrument a (wave sine))\n  (pattern quiet (a \". . . . . . . .\"))\n  (pattern tone (a \"A4 . . . . . . .\"))\n  (order quiet tone))"))
+(player-start! pl s 'song 0 ())
+(player-pump! pl)
+(def off (player-spectrum pl))
+(player-stop! pl)
+(player-spectrum-on! pl #t)
 (def before (player-spectrum pl))
 (player-start! pl s 'song 0 ())
 (player-pump! pl)
@@ -134,12 +139,12 @@ spec-play!.  Nothing here opens an audio device.
 (spec-play! (* 4 30000))
 (def heard (player-spectrum pl))
 (player-stop! pl)
-(write (list before (List length quiet) (List all? (fn (_ l) (= l 0)) quiet)
+(write (list off before (List length quiet) (List all? (fn (_ l) (= l 0)) quiet)
              (List all? (fn (_ l) (if (<= 0 l) (<= l (player-spectrum-most)) #f)) heard)
              (List any? (fn (_ l) (< 0 l)) heard) (player-spectrum pl) (player-spectrum-most)))
 ```
 ---
-    (() 64 #t #t #t () 96)
+    (() () 64 #t #t #t () 96)
 
 ### a tone is loudest in its band: a low band a bin, an octave six bands where they are wider
 
@@ -150,7 +155,7 @@ ten octaves of bins 1 to 1024.
 ```tracker
 (def loudest
   (fn (_ note)
-    (def pl (player-open (spec-front) ()))
+    (def pl (player-spectrum-on! (player-open (spec-front) ()) #t))
     (player-start! pl (song-parse (Str8 append "(song \"s\" (bpm 240) (rows 4)\n  (instrument a (wave sine))\n  (pattern p (a \"" note " . . . . . . .\"))\n  (order p))")) 'song 0 ())
     (player-pump! pl)
     (spec-play! (* 4 8192))
