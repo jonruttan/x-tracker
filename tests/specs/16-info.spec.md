@@ -7,7 +7,11 @@ and plays on.
 
 ## playing
 
-### F5 plays the song and shows the place, each channel's last note and the rows heard
+### F5 plays the song and shows the place, each channel's last note, the spectrum and the rows heard
+
+The spectrum takes half the rows below the channels: C2 lights the low
+bands (bin 3), E4 those about bin 15; every band of a sounding song is
+above the quietest a 16-bit sound holds, so the bottom row is full.
 
 ```tracker
 (def pl (player-open (spec-front) ()))
@@ -23,7 +27,7 @@ and plays on.
 (write (list page (List map (fn (_ i) (Str8 trim-right (Screen row-text screen i))) (List range 3 18))))
 ```
 ---
-    ('info (" Info   place 1 of 2, pattern p, row 2 of 8   voices 5   tension 0   pace 100%   volume 100%" " Ch  Instrument    Note  Gain  Rows ago" "  1  lead          E-4     50         0" "  2  bass          C-2    100         2" "" " Rows" "" "" "    0 C-4 C-2" "    1 ... ..." " >  2 E-4 ..." "    3 ... ..." "    4 G-4 ===" "    5 ... ..." "    6 ... ..."))
+    ('info (" Info   place 1 of 2, pattern p, row 2 of 8   voices 5   tension 0   pace 100%   volume 100%" " Ch  Instrument    Note  Gain  Rows ago" "  1  lead          E-4     50         0" "  2  bass          C-2    100         2" "" " Spectrum" "   |||||         |||||||||" " ||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||  ||||    |" " ||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||" "" " Rows" "    0 C-4 C-2" "    1 ... ..." " >  2 E-4 ..." "    3 ... ..."))
 
 ### up, down and M mute a channel; Enter edits the pattern heard
 

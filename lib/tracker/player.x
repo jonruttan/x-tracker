@@ -50,7 +50,11 @@
 ; channels soloed, 21 the instruments soloed, 22 the volume, 23 the rows
 ; looped, (FROM . TO), or nil, 24 the song playing, 25 its pattern
 ; played alone, 26 the places of the order looped, (FROM . TO), or nil,
-; and 27 the first of the places a song playing plays.
+; 27 the first of the places a song playing plays, and for the spectrum
+; of the song as it is heard (player-spectrum), 28 the plan of its
+; transform, 29 the frames of the last two blocks rendered and 30 the
+; bands of each block, ((CLOCK . BANDS) ...), the latest first; and 31
+; whether a song played once has reached the last row of its tail.
 
 (module tracker/player)
 
@@ -63,7 +67,7 @@
 (import x/codec/wav)
 (import tracker/file file-sample?)
 (import tracker/sample sample-setting sample-loop sample-root)
-(import x/core/doors int/ int%)
+(import x/core/doors int/ int% mem-copy mem-set str->ptr int->ptr ptr->int str-make)
 (import tracker/song song-note-name song-form song-order song-set-pattern song-prop song-instruments song-pattern song-patterns
   pattern-rows)
 
@@ -186,7 +190,7 @@
   (fn (_ front waves)
     (Mixer jit!)
     (List for-each player-give! waves)
-    (def p (Vector make 28 ()))
+    (def p (Vector make 32 ()))
     (%pl-put! p 0 front)
     (unless (null? front) (%pl-put! p 1 (front audio-open %pl-rate 2)))
     (%pl-put! p 6 0)
@@ -414,6 +418,8 @@
     (%pl-put! p 3 t)
     (Tracker play! t m)
     (%pl-put! p 16 (list (list 0 0 0 (List ref 2 plan) (List ref 3 plan))))
+    (%pl-spectrum-start! p)
+    (%pl-put! p 31 #f)
     (%pl-put! p 9 #t)
     p))
 
@@ -430,6 +436,7 @@
     (def t (%pl-get p 3))
     (def place (Tracker place t))
     (def e (%pl-entry-now p t))
+    (when (%pl-at-end? p place) (%pl-put! p 31 #t))
     (%pl-put! p 16 (pair (list (Mixer clock (%pl-get p 2)) (first place) (rest place) (List ref 1 e) (List ref 2 e))
                          (List take 95 (%pl-get p 16))))))
 
@@ -475,11 +482,16 @@
 ; Whether a song played once has rung out: every row of its tail
 ; started.  Its last frames may still be queued (player-queued).
 (def player-over?
-  (fn (_ p)
-    (if (if (%pl-get p 9) (eq? (%pl-get p 4) (lit once)) #f)
-      ((fn (_ place) (if (= (first place) (%pl-get p 7)) (not (< (rest place) (- (%pl-get p 15) 1))) #f))
-       (Tracker place (%pl-get p 3)))
-      #f)))
+  (fn (_ p) (if (if (%pl-get p 9) (eq? (%pl-get p 4) (lit once)) #f) (%pl-get p 31) #f)))
+
+; Whether the tracker stands at the last row of a song's tail: the place
+; after its order, at the row before the tail's end.  Asked after every
+; block (%pl-mark!), shorter than a row, so the row is not passed over
+; before the order comes round to its start again.
+(def %pl-at-end?
+  (fn (_ p place)
+    (if (null? (%pl-get p 15)) #f
+      (if (= (first place) (%pl-get p 7)) (not (< (rest place) (- (%pl-get p 15) 1))) #f))))
 
 ; Bytes of the song's frames queued and not yet heard.
 (def player-queued (fn (_ p) ((%pl-get p 0) audio-queued (%pl-get p 1))))
@@ -696,25 +708,106 @@
     (%pl-put! p 14 ())))
 
 ; Blocks of mixer M rendered onto STREAM until it is AHEAD bytes ahead
-; of the speaker; after the first, AFTER is called.  Answers how many.
+; of the speaker; after each, AFTER is called with its frames.  Answers
+; how many.
 (def %pl-feed!
   (fn (_ p stream m ahead after)
     ((fn (self n)
        (if (< ((%pl-get p 0) audio-queued stream) ahead)
-         (do ((%pl-get p 0) audio-put! stream (Mixer block! m) (* 4 %pl-block))
-             (after)
-             (self (+ n 1)))
+         ((fn (_ b)
+            ((%pl-get p 0) audio-put! stream b (* 4 %pl-block))
+            (after b)
+            (self (+ n 1)))
+          (Mixer block! m))
          n))
      0)))
+
+; The spectrum's bands, spaced evenly in log frequency over a transform
+; of the last two blocks: a block's frames are each transformed twice,
+; half over the window's rise and half over its fall.
+(def %pl-bands 64)
+(def %pl-points (* 2 %pl-block))
+; The bands kept: a block's for each block the stream holds ahead of the
+; speaker, and the one sounding.
+(def %pl-spectra-kept (+ 2 (int/ %pl-ahead (* 4 %pl-block))))
+
+; P's spectrum begun again: its plan made the first time, the frames
+; before the first block silent, no bands yet.  It is taken only where
+; the transform's kernels are compiled (Frequency jit!): on the pure
+; ones a transform took seconds, against a block's 23 ms.
+(def %pl-spectrum-start!
+  (fn (_ p)
+    (when (null? (%pl-get p 28))
+      (do (import x/num/frequency)
+          (%pl-put! p 28 (if (Frequency jit!) (Frequency plan %pl-points) #f))
+          (%pl-put! p 29 (str-make (* 4 %pl-points)))))
+    (mem-set (str->ptr (%pl-get p 29)) 0 (* 4 %pl-points))
+    (%pl-put! p 30 ())))
+
+; The block B just rendered taken into P's spectrum: the frames of the
+; block before it and of B transformed, the bands put first in the
+; record with the frame B starts at, where the window is at its height.
+(def %pl-spectrum!
+  (fn (_ p b)
+    (when (%pl-get p 28) (%pl-spectrum-of! p b))))
+
+(def %pl-spectrum-of!
+  (fn (_ p b)
+    (def buf (%pl-get p 29))
+    (def half (* 4 %pl-block))
+    (def later (int->ptr (+ (ptr->int (str->ptr buf)) half)))
+    (mem-copy (str->ptr buf) later half)
+    (mem-copy later (str->ptr b) half)
+    (%pl-put! p 30
+      (pair (pair (- (Mixer clock (%pl-get p 2)) %pl-block)
+                  ((%pl-get p 28) spectrum! buf %pl-points (lit both) (Vector make %pl-bands ())))
+            (List take (- %pl-spectra-kept 1) (%pl-get p 30))))))
+
+; The levels player-spectrum answers run from 0 to this: the decibels
+; between the loudest sound of 16-bit frames and the quietest, 20
+; log10 2^16.
+(def player-spectrum-most
+  (fn (_)
+    (import x/num/float float-of)
+    (Float ->int (* (float-of 20) (Float log10 (float-of 65536))))))
+
+; The spectrum of the song where it is heard: a level a band, the lowest
+; band first, each the decibels it is above the quietest a 16-bit sound
+; holds, 0 to (player-spectrum-most); nil when nothing plays or no block
+; is heard yet.  The loudest is a sine at full scale on both channels,
+; added as the transform takes them (2 x 32767), in the one bin: through
+; the Hann window, whose sum over N points is N/2, half of it at the
+; sine's frequency and half at its mirror, (2 x 32767 x N/4)^2.
+(def player-spectrum
+  (fn (_ p)
+    (if (not (%pl-get p 9)) ()
+      (do (def heard (- (Mixer clock (%pl-get p 2)) (int/ ((%pl-get p 0) audio-queued (%pl-get p 1)) 4)))
+          (def e (List find (fn (_ e) (not (< heard (first e)))) (%pl-get p 30)))
+          (if (null? e) () (%pl-levels (rest e)))))))
+
+; BANDS, a vector of powers, as levels in decibels, 0 to
+; (player-spectrum-most).
+(def %pl-levels
+  (fn (_ bands)
+    (import x/num/float float-of)
+    (def most (player-spectrum-most))
+    (def full (* (float-of 20) (Float log10 (* (float-of (* 2 32767)) (float-of (int/ %pl-points 4))))))
+    (List map
+      (fn (_ i)
+        (def w (Vector ref i bands))
+        (if (< (float-of 0) w)
+          (%pl-clamp (+ most (Float ->int (- (* (float-of 10) (Float log10 w)) full))) 0 most)
+          0))
+      (List range 0 (Vector length bands)))))
 
 ; The streams kept ahead of the speaker: the song's while it plays, the
 ; note typed's while it sounds.  Answers how many blocks were rendered.
 (def player-pump!
   (fn (_ p)
-    (+ (if (%pl-get p 9) (%pl-feed! p (%pl-get p 1) (%pl-get p 2) %pl-ahead (fn (_) (%pl-mark! p))) 0)
+    (+ (if (%pl-get p 9) (%pl-feed! p (%pl-get p 1) (%pl-get p 2) %pl-ahead (fn (_ b) (%pl-mark! p) (%pl-spectrum! p b))) 0)
        (if (if (null? (%pl-get p 14)) (= 0 (Mixer playing (%pl-get p 13))) #f) 0
          (%pl-feed! p (%pl-get p 12) (%pl-get p 13) %pl-ahead
-           (fn (_) (%pl-stop-previews! p)))))))
+           (fn (_ b) (%pl-stop-previews! p)))))))
 
 (def player-tension!
   (fn (_ p pct)
@@ -740,4 +833,5 @@
   player-give! player-preview! player-pump! player-place player-over? player-queued player-tension! player-pace! player-close
   player-waves player-waves! player-wave? player-tension player-pace player-volume player-volume! player-hears?
   player-mute! player-solo! player-muted? player-soloed? player-unmute! player-loop! player-loop player-render!
-  player-pcm player-pcm! player-edited player-wav player-sampled player-pattern player-voices player-order-loop! player-order-loop)
+  player-pcm player-pcm! player-edited player-wav player-sampled player-pattern player-voices player-order-loop! player-order-loop
+  player-spectrum player-spectrum-most)
