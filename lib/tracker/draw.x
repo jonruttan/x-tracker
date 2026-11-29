@@ -24,7 +24,7 @@
 (import tracker/player player-edited)
 (import tracker/file file-songs file-changed?)
 (import tracker/player player-playing? player-mode player-loop player-tension player-pace player-volume
-  player-hears? player-soloed? player-muted? player-voices)
+  player-hears? player-soloed? player-muted? player-voices player-spectrum player-spectrum-most)
 (import tracker/state %blanks %pad %doc %path %song %pattern %at %row %chan %top %left %octave %step %msg %input %undo %redo %player %quit %help %warned %heard %follow %pick %stale %borrowed %config %order-at %mark %clip %loop-at %browse %page %field %digit %mark-end %inst-at %env-at %env-held %setting-at %sample-at %sample-field %sample-cache %sample-peaks %paused %targets %drag %input-at %midi-held %order-loop %order-loop-at %history %history-path %prop-at %slots %get %put! %max %min %same? %num edit-song edit-doc edit-quit? edit-message edit-message! edit-player edit-place %channels %rows %block %style %target! %browse-hint )
 
 ; TEXT put on SCREEN, COLS wide, at ROW and COL; nothing when COL is
@@ -615,9 +615,31 @@
                        (%put-text! screen cols (+ top h) (+ x (col-of (- (List ref 1 pts) 1))) close (%style st (lit heading)))))))
     (marks loop "[" "]")
     (marks sustain "{" "}")))
+; The spectrum heard, LEVELS (player-spectrum), from row TOP, HIGH rows
+; in all: its heading, then a bar a column from column 1 to the edge, a
+; band to as many columns as share it, the lowest band at the left, its
+; height the band's level of (player-spectrum-most), any above 0 at
+; least one row.
+(def %draw-spectrum!
+  (fn (_ st screen top high cols levels)
+    (%put-text! screen cols top 1 "Spectrum" (%style st (lit heading)))
+    (def bars (- high 1))
+    (def wide (- cols 2))
+    (def most (player-spectrum-most))
+    (def nb (List length levels))
+    (def heights
+      (List map (fn (_ c) (int/ (+ (* (List ref (int/ (* c nb) wide) levels) bars) (- most 1)) most))
+        (List range 0 wide)))
+    (List for-each
+      (fn (_ k)
+        (%put-text! screen cols (+ (+ top 1) k) 1
+          (Str8 join "" (List map (fn (_ h) (if (< (- (- bars 1) k) h) "|" " ")) heights))
+          (%style st (lit volume))))
+      (List range 0 bars))))
+
 ; F5: the song as it is heard: where it is, each channel's last note,
-; and the rows about the one heard, a channel's notes a column, the row
-; heard marked >.
+; its spectrum where there is room, and the rows about the one heard, a
+; channel's notes a column, the row heard marked >.
 (def %draw-info!
   (fn (_ st screen top bottom)
     (def cols (Screen cols screen))
@@ -657,7 +679,11 @@
                   hushed)
                 (if (= i (%get st %chan)) (%style st (lit cursor)) 0)))
             (List range 0 chan-high))
-          (def ttop (+ (+ top 3) chan-high))
+          (def below (+ (+ top 3) chan-high))
+          (def levels (player-spectrum p))
+          (def shigh (if (null? levels) 0 (int/ (- bottom below) 2)))
+          (when (< 2 shigh) (%draw-spectrum! st screen below (- shigh 1) cols levels))
+          (def ttop (if (< 2 shigh) (+ below shigh) below))
           (def thigh (- bottom ttop))
           (when (< 2 thigh)
             (do (%put-text! screen cols ttop 1 "Rows" (%style st (lit heading)))

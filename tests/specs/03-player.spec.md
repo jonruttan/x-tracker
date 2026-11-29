@@ -120,6 +120,53 @@ spec-play!.  Nothing here opens an audio device.
 ---
     (32767 32767 -32767 #t #t)
 
+## the spectrum
+
+### the spectrum is of the block heard, not the last rendered; none while nothing plays or it is off
+
+```tracker
+(def pl (player-open (spec-front) ()))
+(def s (song-parse "(song \"s\" (bpm 240) (rows 4)\n  (instrument a (wave sine))\n  (pattern quiet (a \". . . . . . . .\"))\n  (pattern tone (a \"A4 . . . . . . .\"))\n  (order quiet tone))"))
+(player-start! pl s 'song 0 ())
+(player-pump! pl)
+(def off (player-spectrum pl))
+(player-stop! pl)
+(player-spectrum-on! pl #t)
+(def before (player-spectrum pl))
+(player-start! pl s 'song 0 ())
+(player-pump! pl)
+(def quiet (player-spectrum pl))
+(spec-play! (* 4 30000))
+(def heard (player-spectrum pl))
+(player-stop! pl)
+(write (list off before (List length quiet) (List all? (fn (_ l) (= l 0)) quiet)
+             (List all? (fn (_ l) (if (<= 0 l) (<= l (player-spectrum-most)) #f)) heard)
+             (List any? (fn (_ l) (< 0 l)) heard) (player-spectrum pl) (player-spectrum-most)))
+```
+---
+    (() () 64 #t #t #t () 96)
+
+### a tone is loudest in its band: a low band a bin, an octave six bands where they are wider
+
+A4 is bin 20 of 2048 points at 44100 Hz, in the bands of one bin each;
+A5 and A6, bins 41 and 82, are in the log-spaced bands, 64 over the
+ten octaves of bins 1 to 1024.
+
+```tracker
+(def loudest
+  (fn (_ note)
+    (def pl (player-spectrum-on! (player-open (spec-front) ()) #t))
+    (player-start! pl (song-parse (Str8 append "(song \"s\" (bpm 240) (rows 4)\n  (instrument a (wave sine))\n  (pattern p (a \"" note " . . . . . . .\"))\n  (order p))")) 'song 0 ())
+    (player-pump! pl)
+    (spec-play! (* 4 8192))
+    (def l (player-spectrum pl))
+    (player-stop! pl)
+    (List index-of (List fold (fn (_ m x) (if (< m x) x m)) 0 l) l)))
+(write (list (loudest "A4") (loudest "A5") (loudest "A6")))
+```
+---
+    (19 34 40)
+
 ## the editor playing
 
 ### a borrowed wave is kept in the file, and a wave made is heard; undo puts the mixer back

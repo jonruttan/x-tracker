@@ -41,7 +41,7 @@
   player-pump! player-place player-tension! player-pace! player-waves player-waves! player-wave? player-open player-give!
   player-start-at! player-tension player-pace player-volume player-volume! player-hears? player-mute! player-solo!
   player-muted? player-soloed? player-unmute! player-loop! player-loop player-order-loop! player-render! player-pcm player-pcm! player-edited player-wav
-  player-pattern)
+  player-pattern player-spectrum-on!)
 (import tracker/sample sample-copy sample-cut sample-resample sample-reverse sample-invert sample-centre sample-normalise
   sample-amplify sample-silence sample-fade sample-peak sample-write! sample-setting sample-set-setting sample-loop sample-set-loop)
 (import tracker/help help-index help-topic help-topics help-on)
@@ -402,13 +402,14 @@
        (guard (e (if (Err err? e) (e msg) "the song cannot be played"))
          (do (player-pump! p) ()))))))
 
-; The player fed, and the place heard: answers whether it moved since
-; the screen was drawn.
+; The player fed, its spectrum taken while the Info page is shown, and
+; the place heard: answers whether it moved since the screen was drawn.
 (def edit-tick!
   (fn (_ st)
     (def p (%get st %player))
     (if (null? p) #f
-      (do (edit-feed! st)
+      (do (player-spectrum-on! p (eq? (%get st %page) (lit info)))
+          (edit-feed! st)
           (def heard (if (player-playing? p) (player-place p) ()))
           (def moved (not (equal? heard (%get st %heard))))
           (%put! st %heard heard)

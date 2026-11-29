@@ -18,6 +18,8 @@
 ; v0.63.0: (Term mouse! fd on) and (mouse ...) from Term key (x-lang#1479); x/sys/midi,
 ; MIDI input from a device (x-lang#1481): the mouse and MIDI keyboard.
 ; v0.64.0: a cell's /eMS,P,N echoes the note (x-lang#1495).
-(requires-release "v0.64.0")
+; v0.66.0: (Frequency plan N) and spectrum!, the Info page's spectrum
+; (x-lang#1507).
+(requires-release "v0.66.0")
 
 (entry run)
