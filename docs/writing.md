@@ -58,6 +58,7 @@ a word, so a misspelt `(reverb ...)` is simply not heard.
     (rows 4)          rows a beat; 4 when the song does not say
     (ticks 6)         ticks a row, for the cell effects; 6 when not said
     (tension-bpm 24)  beats a minute added at full tension; 0 when not said
+    (tick-rate 50 1)  ticks a second, 50/1, in place of bpm
 
 A row lasts 60000 / (bpm x rows) milliseconds: at 96 bpm and 4 rows a
 beat, 156 ms.  With 4 rows a beat, a row is a sixteenth note, four rows
@@ -68,6 +69,14 @@ Ticks divide a row for the effects in a cell: an arpeggio steps once a
 tick, a vibrato's period is counted in ticks, and a delay or a cut lands
 on a tick.  At 96 bpm, 4 rows and 6 ticks, a tick is 26 ms.  More ticks
 make the effects finer; fewer make them coarser and choppier.
+
+Time is counted in ticks: bpm, rows and ticks give bpm x rows x ticks
+/ 60 ticks a second, and a row lasts its ticks.  A song can give its
+tick rate instead, `(tick-rate NUM DEN)`, NUM/DEN ticks a second, and
+not give bpm: a song taken from a machine that ran on a clock, 50 frames
+a second, is `(tick-rate 50 1)`, its rows as many ticks as they last.  A
+song gives bpm or a tick rate, not both.  The cell effects `m`, `k` and
+`h` change the time from their row on (see "m, k and h: the time").
 
 Tension, from 0 to 100, is set by whatever plays the song: x-roguelike
 raises it as danger nears, and the editor's `:tension N` sets it by
@@ -582,6 +591,25 @@ a whole number of rows on stays in time: at 100 bpm and 4 rows a row is
   (instrument pluck (wave triangle) (env (0 0) (2 90) (120 30) (300 0)) (release 60))
   (pattern a
     (pluck "C4/e300,60,2 . . . . . . . G4 . . . . . . ."))
+  (order a))
+```
+
+### m, k and h: the time
+
+These three change the song's time from their row on, in whichever
+channel they are, the way a module's speed and tempo commands do.
+`mNUM,DEN` sets the tick rate to NUM/DEN ticks a second (DEN 1 when not
+given), `kN` the ticks a row, and `hN` holds the row N rows more (1 when
+not given): its notes are held, not struck again.  They take numbers,
+not names.  Halving the ticks a row doubles the pace, a fill; halving
+the tick rate slows every tick.
+
+```xon
+(song "fill" (tick-rate 50 1) (ticks 6)
+  (instrument snare (env (0 0) (1 60) (30 25) (160 0)) (release 40) (gain 40)
+    (voice (wave noise) (hz 1) (cut 55)) (voice (wave sine) (note "G3") (gain 50)))
+  (pattern a
+    (snare "C4 . C4 . C4/k3 C4 C4 C4 C4/k6/h1 . C4 . ./m25 C4 C4/m50 ."))
   (order a))
 ```
 
