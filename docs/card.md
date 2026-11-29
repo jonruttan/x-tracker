@@ -69,7 +69,7 @@ x -l tracker -- help /v | head -1 -> cell effect  /vD,P
 | `(instrument NAME PROP ...)`       | an instrument                         |
 | `(pattern NAME (INSTRUMENT "CELLS") ...)` | a channel each, a cell a row  |
 | `(order NAME ...)`                 | the patterns in the order they play   |
-| a row's length                     | 60000 / (bpm x rows) milliseconds, or its ticks at the tick rate |
+| a row's length                     | 60000/(bpm x rows) ms; ticks/rate s   |
 
 ```tracker
 (song "none" (instrument t)  ; -> none  Tracker: the song has no order
