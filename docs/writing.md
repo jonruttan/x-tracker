@@ -633,8 +633,8 @@ can have any number of them, the same kind more than once.
     (echo MS FB WET)
         The mix again MS later, FB percent of it fed back for more
         repeats, WET percent heard.  Each repeat is duller than the last.
-        An echo a whole number of rows long stays in time: at 96 bpm and
-        4 rows, a row is 156 ms, so (echo 312 30 16) repeats two rows on.
+        An echo a whole number of rows long stays in time: (echo (* 2 row)
+        30 16) repeats two rows on at any tempo (Names, below).
 
     (reverb SIZE DECAY WET)
         A room: SIZE percent of a middling room, DECAY percent fed back
@@ -694,6 +694,44 @@ ringing, so songs that share their effects change smoothly.
     (tone "A3 . C4 . E4 . A4 . E4 . C4 . A3 . . -"))
   (order a))
 ```
+
+## Names
+
+A number in an instrument, a song effect or a cell's effect can be a
+name, worked out each time it is used, at the tempo then:
+
+    bpm     beats a minute as played: the song's own, its tension's
+            share of tension-bpm added, at the pace
+    rows    rows a beat              ticks   ticks a row
+    row     a row's length in ms     beat    a beat's, rows rows
+    tick    a tick's length in ms
+
+A song names more with `(let NAME EXPR)`, each from the names before
+it.  EXPR is an integer, a name, or a sum of them: `(+ A B ...)`,
+`(- A B ...)`, `(* A B ...)`, `(/ A B)` (whole), `(min A B ...)` and
+`(max A B ...)`.  An instrument or a song effect takes a sum where a
+number goes; a cell's effect takes a name and no sum.  A word a prop
+takes, `(wave sine)`, `(pass low)` or `(layer calm)`, is never a name,
+and the cell effects `m`, `k` and `h` take numbers: they set the time
+the names are worked out from.
+
+A song whose times follow its tempo plays the same at any bpm, and
+under tension as it speeds up:
+
+```xon
+(song "in time" (bpm 96) (rows 4) (tension-bpm 24)
+  (let gap (* 2 row))
+  (let half (/ row 2))
+  (echo gap 30 16)
+  (instrument pluck (wave saw) (cut 60) (env (0 0) (5 80) (300 0)) (release half) (gain 40))
+  (pattern a
+    (pluck "C3 . E3 . G3/ehalf,40,2 . E3 . C3 . G2 . C3 . . -"))
+  (order a))
+```
+
+`:let NAME EXPR` in the editor makes or changes one, `:let` lists
+them, `:let drop NAME` drops one, and F12 lists them with the song's
+settings.
 
 ## Writing a song
 

@@ -432,3 +432,34 @@ Effects over the mix, in order   :effect (NAME N ...) adds one   :effect K edits
    1  (echo 300 40 20)
 (("(echo 100 20 10)") "lead plays in p: drop its channels first." (("chorus") () ("lead")) ("lead" "bass") ("t" "u" "v") (("t" "u") "u" "Dropped v: U brings it back.") ("t" "u" "v"))
 ```
+
+### names are made, edited and dropped, by :let and on F12
+
+```tracker
+(def st (edit-make (file-parse "(song \"t\" (bpm 120) (rows 4)\n  (instrument a (wave sine))\n  (pattern p (a \"C4\"))\n  (order p))\n") () ()))
+(spec-keys! st (list ":let gap (* 2 row)" 'enter ":let half (/ gap 4)" 'enter))
+(def made (list (song-lets (edit-song st)) (edit-message st)))
+(spec-keys! st (list ":let bad (* 2 nothing)" 'enter))
+(def refused (list (edit-message st) (List map first (song-lets (edit-song st)))))
+(spec-keys! st (list ":let gap" 'enter 'kill-bol "let gap (* 3 row)" 'enter))
+(def changed (song-lets (edit-song st)))
+(def text (song-text (edit-song st)))
+(spec-keys! st (list 'f12 'down 'down 'down 'down 'down 'down 'down 'down 'down 'delete))
+(def dropped (List map first (song-lets (edit-song st))))
+(spec-keys! st (list ":let drop gap" 'enter))
+(write (list made refused changed text dropped (song-lets (edit-song st)) (edit-message st)))
+```
+---
+    (((("gap" . "(* 2 row)") ("half" . "(/ gap 4)")) "half is (/ gap 4).") ("x-tracker: Tracker: no name nothing" ("gap" "half")) (("gap" . "(* 3 row)") ("half" . "(/ gap 4)")) "(song \"t\" (bpm 120) (rows 4) (let gap (* 3 row)) (let half (/ gap 4))\n  (instrument a (wave sine))\n  (pattern p\n    (a \"C4\"))\n  (order p))" ("gap") () "Dropped gap.")
+
+### F4 types a prop worked out from a name, and steps the others
+
+```tracker
+(def st (edit-make (file-parse "(song \"t\" (let gap (* 2 row))\n  (instrument a (wave sine) (release gap) (gain 80))\n  (pattern p (a \"C4\"))\n  (order p))\n") () ()))
+(spec-keys! st (list 'f4 'complete 'down 'right))
+(def named (edit-message st))
+(spec-keys! st (list 'down 'right))
+(write (list named (song-instrument-text (edit-song st) "a")))
+```
+---
+    ("release is worked out from a name: Enter types it, F12 lists the names." "(instrument a (wave sine) (release gap) (gain 81))")

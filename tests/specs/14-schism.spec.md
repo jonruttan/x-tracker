@@ -161,7 +161,7 @@ function keys, over x-tracker's own song.
   Octave typed in                4
   Step after a note              0
   Follow the playing             on
-  A new effect
+  A new name
 
  Song   up down pick   left right change   Enter type it   F2 the pattern
 ```

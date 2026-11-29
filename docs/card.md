@@ -65,6 +65,7 @@ x -l tracker -- help /v | head -1 -> cell effect  /vD,P
 | `(rows N)`                         | rows a beat (4)                       |
 | `(ticks N)`                        | ticks a row, the effects' clock (6)   |
 | `(tension-bpm N)`                  | beats a minute more at full tension (0) |
+| `(let NAME EXPR)`                  | a name a number can be: `(* 2 row)`   |
 | `(instrument NAME PROP ...)`       | an instrument                         |
 | `(pattern NAME (INSTRUMENT "CELLS") ...)` | a channel each, a cell a row  |
 | `(order NAME ...)`                 | the patterns in the order they play   |
@@ -176,7 +177,7 @@ x -l tracker -- help /v | head -1 -> cell effect  /vD,P
 | Key                        | Does                                         |
 |----------------------------|----------------------------------------------|
 | `F1` `F2` `F3` `F4`        | help; the pattern; samples; instruments      |
-| `F11` `F12`                | the order list; the song's settings          |
+| `F11` `F12`                | the order list; the song's settings and names |
 | `F9`, `F10` or `ctrl-s`    | open a file; write it                        |
 | `F5`                       | play, and show what plays                    |
 | `F6` `F7` `F8`             | play the pattern; from the row; stop         |
@@ -228,6 +229,7 @@ x -l tracker -- help /v | head -1 -> cell effect  /vD,P
 | `:song [NAME]`                 | edit or make a song; alone, pick one     |
 | `:rename NAME` `:copy-song NAME` `:drop-song` | rename, copy, drop the song |
 | `:bpm N` `:rows N` `:ticks N` `:tension-bpm N` | the song's timing        |
+| `:let NAME EXPR` `:let drop NAME` | make, change, drop a name; alone, list |
 | `:order NAME ...`              | the order the patterns play in           |
 | `:pattern NAME`                | edit a pattern, made if it is new        |
 | `:patterns`                    | list the patterns                        |
