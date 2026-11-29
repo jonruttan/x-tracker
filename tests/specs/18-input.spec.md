@@ -2,7 +2,7 @@
 @weight 1
 
 A command, a cell, effects or an instrument typed on the last line, as
-x-lang's own lines take it (tracker/field): a cursor that shows and
+x-lang's own lines take it (editor/line): a cursor that shows and
 moves, the lines of its kind typed before, and its text coloured.
 
 ## editing
@@ -11,7 +11,7 @@ moves, the lines of its kind typed before, and its text coloured.
 
 ```tracker
 (def st (edit-make (file-parse "(song \"t\" (instrument a (wave sine)) (pattern p (a \"C4\")) (order p))") () ()))
-(def line (fn (_) ((fn (_ f) (list (field-line f) (field-point f))) (rest (Vector ref 45 st)))))
+(def line (fn (_) ((fn (_ f) (list (f line) (f point))) (rest (Vector ref 45 st)))))
 (spec-keys! st (list ":" "bpm 12"))
 (def a (line))
 (spec-keys! st (list 'home 'right 'right 'right "x"))
@@ -59,7 +59,7 @@ moves, the lines of its kind typed before, and its text coloured.
 
 ```tracker
 (def st (edit-make (file-parse "(song \"t\" (instrument a (wave sine)) (pattern p (a \"C4\")) (order p))") () ()))
-(def text (fn (_) (field-text (rest (Vector ref 45 st)))))
+(def text (fn (_) ((rest (Vector ref 45 st)) text)))
 (spec-keys! st (list ":" "bpm 100" 'enter ":" "rows 3" 'enter ":" "tic"))
 (def walked (list (text) (do (spec-keys! st (list 'up)) (text)) (do (spec-keys! st (list 'up)) (text))
                   (do (spec-keys! st (list 'up)) (text)) (do (spec-keys! st (list 'down 'down)) (text))))
@@ -77,11 +77,11 @@ moves, the lines of its kind typed before, and its text coloured.
 (def st (edit-make (file-parse "(song \"t\" (instrument a (wave sine)) (pattern p (a \"C4\")) (order p))") () ()))
 (def f (fn (_) (rest (Vector ref 45 st))))
 (spec-keys! st (list ":" "bpm 100" 'enter ":" "rows 3" 'enter ":" "bpm 120" 'enter ":" 'search-back "bp"))
-(def found (list (field-text (f)) (field-point (f))))
+(def found (list ((f) text) ((f) point)))
 (spec-keys! st (list 'search-back))
-(def again (field-text (f)))
+(def again ((f) text))
 (spec-keys! st (list 'abort))
-(def left (field-text (f)))
+(def left ((f) text))
 (spec-keys! st (list 'search-back "row" 'enter))
 (write (list found again left (song-prop (edit-song st) "rows" 0)))
 ```
@@ -100,13 +100,13 @@ moves, the lines of its kind typed before, and its text coloured.
 (def st2 (edit-make (file-parse "(song \"t\" (instrument a (wave sine)) (pattern p (a \"C4\")) (order p))") () ()))
 (edit-history-open! st2 path)
 (spec-keys! st2 (list ":" 'up))
-(def back (field-text (rest (Vector ref 45 st2))))
-(def kept (history-read path))
+(def back ((rest (Vector ref 45 st2)) text))
+(def kept ((fn (_ h) (list (h of 'cell) (h of 'command))) (History make path history-keep)))
 (File unlink path)
 (write (list lines back kept))
 ```
 ---
-    (("command bpm 90" "command bpm 90" "cell C4/v20") "bpm 90" (('cell "C4/v20") ('command "bpm 90")))
+    (("command bpm 90" "command bpm 90" "cell C4/v20") "bpm 90" (("C4/v20") ("bpm 90")))
 
 ## colour
 
