@@ -20,6 +20,8 @@
 ; v0.64.0: a cell's /eMS,P,N echoes the note (x-lang#1495).
 ; v0.66.0: (Frequency plan N) and spectrum!, the Info page's spectrum
 ; (x-lang#1507).
-(requires-release "v0.66.0")
+; v0.67.0: (let NAME EXPR) song names and sums in props and cells (x-lang#1501),
+; and rows placed tick by tick at v0.64.0's speed (x-lang#1502, #1535).
+(requires-release "v0.67.0")
 
 (entry run)
