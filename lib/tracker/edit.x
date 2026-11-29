@@ -46,7 +46,9 @@
   sample-amplify sample-silence sample-fade sample-peak sample-write! sample-setting sample-set-setting sample-loop sample-set-loop)
 (import tracker/help help-index help-topic help-topics help-on)
 (import tracker/cell cell-parts cell-join cell-note?)
-(import tracker/field field-make field-kind field-line field-key! field-history field-remember! history-kind history-read history-of history-put history-add!)
+(import editor/line Line)
+(import editor/history History)
+(import tracker/field history-keep history-kind)
 (import tracker/config config-default config-set-text! config-get config-put! config-style config-key config-lines
   config-backup!)
 (import tracker/state %blanks %pad %doc %path %song %pattern %at %row %chan %top %left %octave %step %msg %input %undo %redo %player %quit %help %warned %heard %follow %pick %stale %borrowed %config %order-at %mark %clip %loop-at %browse %page %field %digit %mark-end %inst-at %env-at %env-held %setting-at %sample-at %sample-field %sample-cache %sample-peaks %paused %targets %drag %input-at %midi-held %order-loop %order-loop-at %history %history-path %prop-at %slots %get %put! %max %min %same? %num edit-song edit-doc edit-quit? edit-message edit-message! edit-player edit-place %channels %rows %block %style %target! %browse-hint )
@@ -2372,16 +2374,25 @@
            (guard (e (if (Err err? e) (e msg) "not an instrument"))
              (do (%change! st (song-set-instrument (edit-song st) text)) ())))))))
 
-; The field the line typed is edited in (tracker/field): the one opened
-; for it, or a new one when the line was opened since, carrying the
-; lines of its kind typed before.
+; The lines typed before, a History: the one opened, or one kept for the
+; session only when none was.
+(def %input-history
+  (fn (_ st)
+    (def h (%get st %history))
+    (if (null? h)
+      ((fn (_ h) (%put! st %history h) h) (History make () history-keep))
+      h)))
+
+; The Line the line typed is edited in: the one opened for it, or a new
+; one when the line was opened since, carrying the lines of its kind
+; typed before.
 (def %input-field
   (fn (_ st)
     (def input (%get st %input))
     (def c (%get st %input-at))
     (if (if (pair? c) (same? (first c) input) #f) (rest c)
       ((fn (_ f) (%put! st %input-at (pair input f)) f)
-       (field-make (first input) (rest input) (history-of (%get st %history) (history-kind (first input))))))))
+       (Line make (first input) (rest input) ((%input-history st) of (history-kind (first input))))))))
 
 (def %input-close! (fn (_ st) (%put! st %input ()) (%put! st %input-at ())))
 
@@ -2390,28 +2401,25 @@
 (def edit-history-open!
   (fn (_ st path)
     (%put! st %history-path path)
-    (%put! st %history (history-read path))
+    (%put! st %history (History make path history-keep))
     st))
 
-; A key while a line is typed, as x-lang's own lines take it
-; (tracker/field): Enter enters it, kept in the history of its kind;
-; Escape, or Backspace on an empty line, leaves it.
+; A key while a line is typed, as x-lang's own lines take it: Enter
+; enters it, kept in the history of its kind; Escape, or Backspace on an
+; empty line, leaves it.
 (def %input-key!
   (fn (_ st key)
     (def f (%input-field st))
     ((fn (_ r)
        (match
          ((eq? r (lit enter))
-           (do (def kind (history-kind (field-kind f)))
-               (field-remember! f)
-               (%put! st %history (history-put (%get st %history) kind (field-history f)))
-               (history-add! (%get st %history-path) kind (field-line f))
-               (%put! st %input (pair (field-kind f) (field-line f)))
+           (do ((%input-history st) add! (history-kind (f kind)) (f line))
+               (%put! st %input (pair (f kind) (f line)))
                (%put! st %input-at ())
                (%input-done! st)))
          ((eq? r (lit cancel)) (%input-close! st))
          (#t ())))
-     (field-key! f key))))
+     (f key! key))))
 
 ; An instrument's text on one line, for editing.
 (def %one-line

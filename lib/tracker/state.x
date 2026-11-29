@@ -66,7 +66,7 @@
 (def %midi-held 46) ; the MIDI keyboard's keys held down, their note numbers
 (def %order-loop 47) ; the places of the order looped, (FROM . TO), or nil
 (def %order-loop-at 48) ; the place L marked on F11 as a loop's first, or nil
-(def %history 49) ; the lines typed before, ((KIND LINE ...) ...), each kind's newest first
+(def %history 49) ; the lines typed before, a History (editor/history), or nil before one is wanted
 (def %history-path 50) ; the file the history is kept in, or nil
 (def %prop-at 51) ; on F4, the prop picked, its place among the instrument's; (add I . AT) while the Ith of the props it lacks is picked to add; nil while the list has the keys
 (def %slots 52)

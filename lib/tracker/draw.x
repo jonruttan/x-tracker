@@ -17,7 +17,6 @@
 (import x/core/doors int/ int% int+ int- int< int= str-byte-len str-byte-ref str-byte-sub)
 (import tracker/song song-name song-order song-prop song-pattern pattern-rows song-instruments)
 (import tracker/cell cell-columns)
-(import tracker/field field-draw!)
 (import tracker/edit %page-hints %song-settings %samples %envelope %instrument-form %picked-instrument %write-form %wave-name
   %props-lacking %picked-sample %sample-args %sound %sample-fields %field-value %heard-pattern %struck %input-field)
 (import tracker/sample sample-peaks sample-setting sample-loop)
@@ -759,11 +758,11 @@
              (if (str=? (%get st %msg) "") (Str8 append " " (if (str=? hint "") "? help   Space play   p pattern   : command" hint)) (Str8 append " " (%get st %msg)))
              (if (str=? (%get st %msg) "") (%style st (lit empty)) 0)))
          (rest (List find (fn (_ h) (eq? (first h) (%get st %page))) %page-hints))))
-      ; The line typed (tracker/field): its prompt in the heading's
+      ; The line typed (editor/line): its prompt in the heading's
       ; colour, its text in its kind's colours, the character at the
       ; cursor in the cursor's, and the terminal's cursor there.
       (#t (Screen cursor screen (- rows 1)
-            (field-draw! (%input-field st) screen (- rows 1) cols
+            ((%input-field st) draw! screen (- rows 1) 0 cols
               (match ((eq? (first input) (lit command)) ":")
                      ((eq? (first input) (lit cell)) "cell: ")
                      ((eq? (first input) (lit effects)) "effects: ")
