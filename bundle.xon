@@ -2,12 +2,14 @@
 
 (name "tracker")
 
-; Self-contained: this bundle depends on nothing but the platform.
-;
 ; Helium, plus exactly the libraries this bundle imports and nothing
 ; ambient: the terminal, files, the mixer and SDL's audio, none of the
 ; tower.
 (dialect he)
+
+; v0.3.0: editor/line and editor/history, the line typed and the lines
+; typed before (x-lib-editor#3).
+(requires-bundle "editor" "v0.3.0" "jonruttan/x-lib-editor")
 
 ; v0.60.0: the bundle shape (x-lang#1420), lib/tracker/ and the entry
 ; tracker/run; (Bundle root "tracker") in place of %lang-root (x-lang#1421);
