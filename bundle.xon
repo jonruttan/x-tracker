@@ -24,6 +24,8 @@
 ; (x-lang#1507).
 ; v0.67.0: (let NAME EXPR) song names and sums in props and cells (x-lang#1501),
 ; and rows placed tick by tick at v0.64.0's speed (x-lang#1502, #1535).
-(requires-release "v0.67.0")
+; v0.68.0: a song's convolve over the mixer (x-lang#1565), the render
+; speed fix (x-lang#1558), a held note's cost one row, and Wav encode.
+(requires-release "v0.68.0")
 
 (entry run)
