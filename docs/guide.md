@@ -456,10 +456,13 @@ the order, and the settings file binds other keys to them,
   it, Enter or G edits the pattern heard at the row heard, and + and -
   play the place after or before.  Ctrl-F5 plays the song and stays on
   the page.  F6 plays the pattern, Shift-F6 the song from the pattern,
-  F7 from the cursor's row; F8 stops, and Shift-F8 pauses and plays on
-  from where it stopped.
+  F7 from the playback mark, or with none from the cursor's row; F8
+  stops, and Shift-F8 pauses and plays on from where it stopped.
+  Ctrl-F6 plays the pattern from the cursor's row.  Ctrl-F7 marks the
+  cursor's row for F7, and at the mark takes it away.
 - F9 opens another file, as `:open FILE`; F10 or ctrl-s writes, as
-  `:w`; ctrl-q quits, as `:q`.
+  `:w`; Shift-F10 types `:render FILE`, the file's name with `.wav`;
+  ctrl-q quits, as `:q`.
 
 ### The mouse
 
@@ -524,6 +527,7 @@ The sound is edited on Schism Tracker's keys:
     Alt-B  cut before the loop                    Alt-L  cut after it
     Alt-E  resize, read between frames            Alt-F  resize, the nearest
     Alt-Shift-E  Alt-Shift-F  resample: resized, its pitch kept
+    Alt-Shift-D  stereo to mono: a sample is one channel already
     + -    the C-5 speed a semitone              Alt-+ Alt--  an octave
     Alt-O  write it to its WAV file               ctrl-z  undo an edit
 
@@ -575,7 +579,9 @@ Alt-U unmarks.
 
 - Alt-C copies the block, Alt-Z cuts it.
 - Alt-P pastes it at the cursor with the rows below pushed down, Alt-O
-  pastes over, and Alt-M pastes only into the holds.
+  pastes over, and Alt-M pastes only into the holds.  Alt-Y swaps:
+  it pastes over, and the cells pasted over are copied in place of
+  what was.
 - Alt-Q and Alt-A move the notes a semitone up and down, with Shift an
   octave.
 - Alt-K slides the gains from the block's first row to its last, and
@@ -615,8 +621,9 @@ a pad are a two-note chord.
 ### The order
 
 `O` edits the order in place: left and right pick a place, up and down
-change its pattern, `i` copies it, `d` drops it, `[` and `]` move it,
-Enter edits its pattern, and Escape is done.  `:order NAME ...` sets
+change its pattern, `i` copies it, `N` puts a new pattern copied from
+it after it, named `NAME-2`, `d` drops it, `[` and `]` move it, Enter
+edits its pattern, and Escape is done.  `:order NAME ...` sets
 it whole.
 
 ### Songs

@@ -239,3 +239,60 @@ function keys, over x-tracker's own song.
 ```
 ---
     ("Sample click: click.wav. An instrument plays it with (wave click)." "  click          click.wav                  Default volume  64" ('wave 'click ('sample "click.wav" "C4")) #t)
+
+## the play marks, the swap, a new pattern in the order, the render
+
+### Ctrl-F6 plays the pattern from the row; Ctrl-F7 marks a row for F7, and there again takes it away
+
+```tracker
+(def pl (player-open (spec-front) ()))
+(def st (edit-make (file-parse "(song \"t\" (bpm 240) (rows 4)\n  (instrument lead (wave sine))\n  (pattern p (lead \"C4 . E4 . G4 . . .\"))\n  (order p))") () pl))
+(def said (fn (_ keys) (spec-keys! st keys) (def r (list (edit-message st) (player-mode pl))) (spec-keys! st (list 'f8)) r))
+(def ctrl-f6 (said (list 'down 'down 'ctrl-f6)))
+(spec-keys! st (list 'ctrl-f7))
+(def marked (edit-message st))
+(def f7 (said (list 'up 'f7)))
+(spec-keys! st (list 'down 'ctrl-f7))
+(def unmarked (edit-message st))
+(def plain (said (list 'f7)))
+(player-stop! pl)
+(write (list ctrl-f6 marked f7 unmarked plain))
+```
+---
+    (("Playing the pattern from row 2." 'pattern) "Playback mark at row 2 of p: F7 plays from it, Ctrl-F7 here again takes it away." ("Playing from the mark, row 2 of p." 'song) "The playback mark is taken away: F7 plays from the cursor's row." ("Playing from row 2." 'song))
+
+### Alt-Y pastes over at the cursor and copies what was there
+
+```tracker
+(def st (edit-make (file-parse "(song \"t\" (instrument a (wave sine)) (pattern p (a \"C4 D4 E4 F4\")) (order p))") () ()))
+(spec-keys! st (list 'alt-y))
+(def empty (edit-message st))
+(spec-keys! st (list 'alt-b 'alt-e 'alt-c 'alt-u 'down 'down 'down 'alt-y))
+(def swapped (list (song-pattern (edit-song st) "p") (edit-message st)))
+(spec-keys! st (list 'up 'up 'up 'alt-o))
+(write (list empty swapped (song-pattern (edit-song st) "p")))
+```
+---
+    ("Nothing copied: Alt-B and Alt-E mark a block, Alt-C copies it." ((("a" "C4" "D4" "E4" "C4")) "Swapped: what was copied is pasted here, and the clipboard holds what was here.") (("a" "F4" "D4" "E4" "C4")))
+
+### N on F11 puts a new pattern copied from the place's after it
+
+```tracker
+(def st (edit-make (file-parse "(song \"t\" (instrument a (wave sine)) (pattern p (a \"C4 D4\")) (order p))") () ()))
+(spec-keys! st (list 'f11 "N"))
+(def once (list (song-order (edit-song st)) (edit-message st)))
+(spec-keys! st (list 'up "N"))
+(write (list once (song-order (edit-song st)) (List map first (song-patterns (edit-song st))) (song-pattern (edit-song st) "p-3")))
+```
+---
+    ((("p" "p-2") "Copied p to p-2, after it in the order.") ("p" "p-3" "p-2") ("p" "p-2" "p-3") (("a" "C4" "D4")))
+
+### Shift-F10 types :render with the file's name, .wav in place of its ending
+
+```tracker
+(def doc (file-parse "(song \"t\" (instrument a (wave sine)) (pattern p (a \"C4\")) (order p))"))
+(def typed (fn (_ path) (def st (edit-make doc path ())) (spec-keys! st (list 'shift-f10)) (Vector ref 12 st)))
+(write (list (typed "songs/tune.xon") (typed "songs.d/tune") (typed ())))
+```
+---
+    (('command . "render songs/tune.wav") ('command . "render songs.d/tune.wav") ('command . "render t.wav"))
