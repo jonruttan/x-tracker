@@ -642,6 +642,15 @@
 ; 30 Hz to 12 kHz, as the 8580's.
 (def %sd-hz (fn (_ fr) (int+ 30 (int/ (int* (int| (int& (%fb fr 21) 7) (int<< (%fb fr 22) 3)) 11970) 2047))))
 
+; The SID's noise is a shift register stepped each time bit 19 of the
+; voice's 24-bit phase rises (reSID's wave.h): 2^4 steps a cycle of its
+; frequency, each held until the next.  The mixer's noise is 2^15 words
+; a cycle, each held (Mixer wave): the noise detuned by the 11 octaves
+; between them steps as the SID's does, a drum pitched by its note.
+(def %sd-noise-bits (int- 24 20))
+(def %mixer-noise-bits 15)
+(def %sd-noise-detune (int* -1200 (int- %mixer-noise-bits %sd-noise-bits)))
+
 ; An instrument's props from voice V in frame FR, but for a pulse's
 ; width and a filter's cut-off, which are its notes' means and move in
 ; their cells.  Its envelope is the SID's (see %sd-env).  Its release is
@@ -653,7 +662,7 @@
     (def wave (%v-wave ctrl))
     (def mode (%fb fr 24))
     (def passes (List filter (fn (_ p) (int< 0 (int& mode (first p)))) (list (pair 16 "low") (pair 32 "band") (pair 64 "high"))))
-    (Str8 append "(wave " (if (str=? wave "noise") "noise" wave) ")"
+    (Str8 append "(wave " wave ")" (if (str=? wave "noise") (Str8 append " (detune " (Str8 str %sd-noise-detune) ")") "")
       " (env " (Str8 join " " (List map (fn (_ p) (Str8 append "(" (Str8 str (first p)) " " (Str8 str (List ref 1 p)) ")")) (%sd-env fr v))) ")"
       " (release " (Str8 str (first %decay-ms)) ")"
       (if (%v-filtered? fr v)

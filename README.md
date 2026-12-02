@@ -287,7 +287,9 @@ moves in its cells (`/w`), and so does a filtered voice's cut-off
 voice before it is coupled to that voice's pitch (`/x`, `/y`).  Each
 voice and sound (waveform, envelope, the filter's resonance and modes)
 is an instrument, `pulse1`, `saw2` and so on, its width and cut-off its
-notes' means.  Only the CPU and the SID
+notes' means.  A noise instrument is detuned 11 octaves (`(detune
+-13200)`), so its noise steps 16 times a cycle of its note, as the SID's
+does, and a drum has the pitch its driver gave it.  Only the CPU and the SID
 are there, no screen and no ROM, so a tune that waits on the screen may
 not play.
 

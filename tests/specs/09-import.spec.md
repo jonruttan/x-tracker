@@ -281,6 +281,19 @@ again, then a second note.
 ---
     (("p1" ("triangle1" "C4" "." "." "." "." "." "." "." ".")))"(instrument triangle1 (wave triangle) (env (0 0) (2 100) (162 36) (240 21) (351 10) (446 5) (573 2) (752 0)) (release 6) (gain 35))"
 
+### a voice of noise is detuned 11 octaves, so it steps 16 times a cycle of its note as the SID's does
+
+```tracker
+(def noise-code
+  (List append
+    (list 0xA9 0x0F 0x8D 0x18 0xD4 0x60) (List repeat 26 0)
+    (list 0xA5 0xFB 0xD0 0x16 0xA9 0x67 0x8D 0x00 0xD4 0xA9 0x11 0x8D 0x01 0xD4 0xA9 0x09 0x8D 0x05 0xD4
+          0xA9 0x81 0x8D 0x04 0xD4 0xE6 0xFB 0x60)))
+(write (song-instrument-text (sid-song (spec-sid "PSID" 0x1000 0x1000 0x1020 noise-code) "noise" 0 1 ()) "noise1"))
+```
+---
+    "(instrument noise1 (wave noise) (detune -13200) (env (0 0) (2 100) (162 36) (240 21) (351 10) (446 5) (573 2) (752 0)) (release 6) (gain 35))"
+
 ### what is no SID file, a tune it does not have, or one of no notes is refused
 
 ```tracker
