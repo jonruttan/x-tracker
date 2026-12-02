@@ -165,20 +165,20 @@
 (def song-instrument-text
   (fn (_ s name) ((fn (_ i) (if (null? i) () (List ref 2 i))) (%sg-text-item s "instrument" name))))
 
-; The names of the waves S's instruments name with (wave NAME), each
-; once, in the order they are first named.
+; The names of the waves S names, each once, in the order they are first
+; named: its instruments' (wave NAME), then its convolves' WAVE.
 (def song-waves
   (fn (_ s)
-    (def wave? (fn (_ prop) (if (pair? prop) (if (eq? (first prop) (lit wave)) (if (pair? (rest prop)) (symbol? (List ref 1 prop)) #f) #f) #f)))
-    (List fold
-      (fn (_ acc i)
-        (List fold
-          (fn (_ acc prop)
-            (if (wave? prop)
-              ((fn (_ n) (if (List includes? n acc) acc (List append acc (list n)))) (symbol->str (List ref 1 prop)))
-              acc))
-          acc (rest (rest (List ref 3 i)))))
-      () (List filter (fn (_ i) (str=? (List ref 4 i) "instrument")) (%sg-of s (lit text))))))
+    (def named? (fn (_ head form) (if (pair? form) (if (eq? (first form) head) (if (pair? (rest form)) (symbol? (List ref 1 form)) #f) #f) #f)))
+    (def add (fn (_ acc form) ((fn (_ n) (if (List includes? n acc) acc (List append acc (list n)))) (symbol->str (List ref 1 form)))))
+    (def items (%sg-of s (lit text)))
+    (def heard
+      (List fold
+        (fn (_ acc i)
+          (List fold (fn (_ acc prop) (if (named? (lit wave) prop) (add acc prop) acc)) acc (rest (rest (List ref 3 i)))))
+        () (List filter (fn (_ i) (str=? (List ref 4 i) "instrument")) items)))
+    (List fold (fn (_ acc i) (if (named? (lit convolve) (List ref 3 i)) (add acc (List ref 3 i)) acc))
+      heard (List filter (fn (_ i) (str=? (List ref 4 i) "convolve")) items))))
 
 ; The waves S's instruments make: each (wave NAME ...) prop with more
 ; than its name, as (INSTRUMENT . FORM), INSTRUMENT a string.
@@ -275,7 +275,7 @@
 
 ; --- effects, instruments and patterns by name ------------------------------
 
-(def %sg-effect-heads (list "echo" "reverb" "phase" "chorus" "drive" "crush" "sweep" "limit"))
+(def %sg-effect-heads (list "echo" "reverb" "phase" "chorus" "drive" "crush" "sweep" "limit" "convolve"))
 (def %sg-effect? (fn (_ i) (if (eq? (first i) (lit text)) (List includes? (List ref 4 i) %sg-effect-heads) #f)))
 
 ; The text of each of S's effects over the whole mix, in order.
