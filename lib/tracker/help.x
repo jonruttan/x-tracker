@@ -35,6 +35,7 @@
         (list () ":page NAME" "the page named, or the one its name starts with: :page o the order")
         (list () "F9" "open a file, as :open")
         (list () "F10 ctrl-s" "write the file, as :w")
+        (list () "Shift-F10" "render the song to a WAV file: :render FILE typed, the file's name with .wav")
         (list () "Escape" "on a page, back to the pattern")
         "Notes"
         (list () "z s x d c v g b h n j m ," "a note, C to C, in the octave; heard as it is typed")
@@ -73,6 +74,7 @@
         (list (list (lit copy) (lit cut) (lit paste)) "Y X P" "copy, cut, paste the block, or the cell")
         (list () "Alt-C Alt-Z" "copy the block, cut it")
         (list () "Alt-P Alt-O Alt-M" "paste, the rows pushed down; paste over; paste into the holds only")
+        (list () "Alt-Y" "swap: paste over, and the cells pasted over copied in place of the clipboard")
         (list () "Alt-Q Alt-A" "the block a semitone up, down; with Shift an octave")
         (list () "Alt-K" "the gains slid from the block's first row to its last")
         (list () "Alt-X" "the first effect's numbers slid from the block's first row to its last")
@@ -84,7 +86,9 @@
         "Playing"
         (list (list (lit play)) "Space" "play the song from the pattern edited, or stop")
         (list (list (lit play-pattern)) "p" "play the pattern edited over and over, or stop")
-        (list () "F5 F6 Shift-F6 F7 F8" "play the song and show what plays; the pattern; the song from the pattern; from the cursor's row; stop")
+        (list () "F5 F6 Shift-F6 F7 F8" "play the song and show what plays; the pattern; the song from the pattern; from the mark or the cursor's row; stop")
+        (list () "Ctrl-F6" "play the pattern edited from the cursor's row")
+        (list () "Ctrl-F7" "mark the cursor's row for F7 to play from; at the mark, take it away")
         (list () "Ctrl-F5 Shift-F8" "play the song, staying on the page; pause, and play on from where it stopped")
         (list (list (lit play-here)) "G" "play the song from the cursor's row")
         (list (list (lit loop)) "L" "loop rows: L on the first, L on the last; L again stops")
@@ -106,6 +110,7 @@
         (list () "Space" "on a pan, a loop or a sustain loop, turn it on or off; else hear the sample")
         (list () "z s x ... q 2 w ..." "hear the sample at the note, in the octave")
         (list () "Alt-G Alt-I Alt-H" "the sound reversed, upside down, centred about 0")
+        (list () "Alt-Shift-D" "stereo to mono: a sample is one channel already, a WAV's channels read as their mean")
         (list () "Alt-M" "the sound amplified, :sound amplify PCT, the loudest it can be offered")
         (list () "Alt-B Alt-L" "the sound before the loop cut away, after it")
         (list () "Alt-E Alt-F" "the sound resized to N frames, read between its frames; read at the nearest")
@@ -335,6 +340,7 @@
         "  left right        pick a place"
         "  up down           change its pattern"
         "  i                 put a copy of it after it"
+        "  N                 put a new pattern copied from it after it, named NAME-2"
         "  d or Delete       drop it"
         "  [ ]               move it earlier, later"
         "  Enter             edit its pattern, and stop"
