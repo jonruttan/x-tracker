@@ -27,7 +27,7 @@ than a row.
       (player-start! pl s 'once 0 ())
       (def spin (fn (self n) (if (if (< 0 n) (not (player-over? pl)) #f) (do (spec-play! 4096) (player-pump! pl) (when (= 0 (% n 64)) (Heap collect)) (self (- n 1))) n)))
       (def unknown
-        (List filter (fn (_ h) (not (List includes? h '(bpm rows ticks tension-bpm echo reverb phase chorus drive crush sweep limit instrument pattern order))))
+        (List filter (fn (_ h) (not (List includes? h '(bpm rows ticks tension-bpm let echo reverb phase chorus drive crush sweep limit instrument pattern order))))
           (List map first (List filter pair? (rest (rest (song-form s ())))))))
       (if (null? unknown) (< 0 (spin 12000)) unknown))))
 (write (List map (fn (_ s) (list (song-name s) (play-out (file-waves udoc) s))) (file-songs udoc)))

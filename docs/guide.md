@@ -444,8 +444,9 @@ the order, and the settings file binds other keys to them,
 - F11 the order list: up and down pick a place, left and right change
   its pattern, Insert copies it, Delete drops it, Enter edits its
   pattern, L loops places (below).
-- F12 the song's settings: up and down pick one, left and right change
-  it, Enter types it.
+- F12 the song's settings, its names and its effects: up and down pick
+  one, left and right change a setting, Enter types it, Delete drops a
+  name or an effect.
 - F5 plays the song and shows what plays, as Schism Tracker's info
   page does: the place in the order, the pattern and row heard, the
   voices sounding, and each channel's instrument, the last note it
@@ -626,6 +627,21 @@ with up, down and Enter; `:song NAME` edits one, or makes it new.
 `:rename NAME` renames the song, `:copy-song NAME` copies it, and
 `:drop-song` drops it.  `:bpm`, `:rows`, `:ticks` and `:tension-bpm`
 set its timing.
+
+### Names
+
+A number in an instrument, a song effect or a cell's effect can be a
+name, worked out as the song plays: `bpm`, `rows`, `ticks`, and `row`,
+`beat` and `tick`, each one's length in ms.  `:let NAME EXPR` gives the
+song a name of its own, written in the file as `(let NAME EXPR)`:
+
+    :let gap (* 2 row)
+    :effect (echo gap 30 16)
+
+The echo then repeats two rows on at any tempo.  `:let` lists the
+song's names, `:let NAME` puts one on the command line to edit, and
+`:let drop NAME` drops it; F12 lists them too.  `:help names` has the
+sums a name can be.
 
 ### Waves
 

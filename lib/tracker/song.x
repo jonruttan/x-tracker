@@ -313,6 +313,53 @@
     (def at (%sg-nth (song-items s) %sg-effect? k))
     (if (null? at) s (%sg-make (song-name s) (List remove at 1 (song-items s))))))
 
+; --- names ---------------------------------------------------------------------
+
+(def %sg-let? (fn (_ i) (if (eq? (first i) (lit text)) (str=? (List ref 4 i) "let") #f)))
+
+; The names S defines, (let NAME EXPR), in order: ((NAME . EXPR) ...),
+; NAME a string and EXPR its text.
+(def song-lets
+  (fn (_ s)
+    (List map (fn (_ i) (pair (Str8 str (List ref 1 (List ref 3 i))) (%sg-form-text (List ref 2 (List ref 3 i)))))
+      (List filter %sg-let? (song-items s)))))
+
+; Why (let NAME EXPR), EXPR text, cannot be a name of S, or nil: the
+; tracker's own reading of it after the lets of S before it.
+(def song-let-problem
+  (fn (_ s name expr)
+    (import x/audio/tracker)
+    (def forms (guard (e ()) (Xon parse (Str8 append "(let " name " " expr ")"))))
+    (def before
+      ((fn (self ls) (if (if (null? ls) #t (str=? (first (first ls)) name)) () (pair (first ls) (self (rest ls)))))
+       (song-lets s)))
+    (match
+      ((if (= (List length forms) 1) (= (List length (first forms)) 3) #f)
+        (guard (e (if (Err err? e) (e msg) "not a name"))
+          (Tracker make
+            (List append (list (lit song) "names")
+              (List map (fn (_ l) (first (Xon parse (Str8 append "(let " (first l) " " (rest l) ")")))) before)
+              (list (first forms) (lit (instrument a)) (lit (pattern p (a "."))) (lit (order p)))))
+          ()))
+      (#t "a name is (let NAME EXPR), one word and one number, name or sum"))))
+
+; S with (let NAME EXPR), EXPR text: in place of the let of NAME, or
+; after the last let, or on the song's first line.  Raises a label 'value
+; for one the tracker cannot read.
+(def song-set-let
+  (fn (_ s name expr)
+    ((fn (_ why) (unless (null? why) (%sg-fail why))) (song-let-problem s name expr))
+    (def text (Str8 append "(let " name " " expr ")"))
+    (%sg-put s (fn (_ i) (if (%sg-let? i) (str=? (Str8 str (List ref 1 (List ref 3 i))) name) #f))
+               %sg-let?
+               (list (lit text) #t text (first (Xon parse text)) "let"))))
+
+; S without the let of NAME.
+(def song-drop-let
+  (fn (_ s name)
+    (%sg-make (song-name s)
+      (List filter (fn (_ i) (not (if (%sg-let? i) (str=? (Str8 str (List ref 1 (List ref 3 i))) name) #f))) (song-items s)))))
+
 (def %sg-instrument-item?
   (fn (_ i name) (if (eq? (first i) (lit text)) (if (str=? (List ref 4 i) "instrument") (str=? (Str8 str (List ref 1 (List ref 3 i))) name) #f) #f)))
 
@@ -627,7 +674,7 @@
                  (List append (List repeat (- (List length block) (List length made)) ".") (List drop (+ r1 1) cells))))
     (List update c (pair (first (List ref c chs)) (List take rows (List append (List take r0 cells) made after))) chs)))
 (provide tracker/song song-from-node song-parse song-new song-name song-items song-rename song-patterns song-pattern
-  song-order song-prop song-rate-text song-instruments song-instrument-text song-waves song-wave-forms song-set-wave-form song-set-pattern song-drop-pattern song-set-order
+  song-order song-prop song-rate-text song-instruments song-instrument-text song-waves song-wave-forms song-set-wave-form song-lets song-let-problem song-set-let song-drop-let song-set-pattern song-drop-pattern song-set-order
   song-set-prop song-set-instrument pattern-rows pattern-cell pattern-set-cell pattern-resize pattern-insert-row
   pattern-delete-row pattern-add-channel pattern-drop-channel song-form song-text song-cell-problem
   song-effects song-set-effect song-drop-effect song-copy-instrument song-rename-instrument song-drop-instrument

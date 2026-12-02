@@ -32,7 +32,7 @@
 (import tracker/song song-new song-name song-rename song-patterns song-pattern song-order song-prop song-rate-text
   song-instruments song-instrument-text song-waves song-set-pattern song-set-order song-set-prop song-set-instrument
   pattern-rows pattern-cell pattern-set-cell pattern-resize pattern-insert-row pattern-delete-row
-  pattern-add-channel pattern-drop-channel song-cell-problem song-effects song-set-effect song-drop-effect
+  pattern-add-channel pattern-drop-channel song-cell-problem song-effects song-set-effect song-drop-effect song-lets song-set-let song-drop-let
   song-copy-instrument song-rename-instrument song-drop-instrument song-instrument-uses song-rename-pattern
   song-drop-pattern pattern-set-instrument pattern-move-channel pattern-block pattern-paste pattern-map-block
   cell-transpose cell-gain pattern-insert-rows pattern-delete-rows pattern-slide pattern-stretch)
@@ -707,7 +707,7 @@
       ((str=? cmd "help") (%help-cmd! st args))
       ((str=? cmd "rename")
         (if (null? args) (edit-message! st ":rename NAME") (%change! st (song-rename s (Str8 join " " args)))))
-      ((List includes? cmd (list "effects" "effect" "instruments" "copy-instrument" "rename-instrument" "drop-instrument"
+      ((List includes? cmd (list "effects" "effect" "let" "instruments" "copy-instrument" "rename-instrument" "drop-instrument"
                                  "patterns" "copy-pattern" "rename-pattern" "drop-pattern" "copy-song" "drop-song"
                                  "channel-instrument" "transpose" "gain"))
         (%edit-cmd! st cmd args line))
@@ -778,6 +778,37 @@
       ((null? (rest args)) (%put! st %input (pair (pair (lit effect) (- k 1)) (%one-line (List ref (- k 1) (song-effects s))))))
       (#t (%try! st "not an effect" (fn (_) (%change! st (song-set-effect s (- k 1) form-text)) ()))))))
 
+; The let of S named NAME, (NAME . EXPR), or nil.
+(def %let-of (fn (_ s name) (List find (fn (_ l) (str=? (first l) name)) (song-lets s))))
+
+(def %let-lines
+  (fn (_ st)
+    (def ls (song-lets (edit-song st)))
+    (pair "Names   :let NAME EXPR makes or changes one   :let NAME edits it   :let drop NAME   F12 lists them"
+      (if (null? ls) (list "  none: bpm rows ticks row beat tick are the song's own")
+        (List map (fn (_ l) (Str8 append "  " (%pad 12 (first l)) (rest l) " ")) ls)))))
+
+; :let lists the song's names, :let NAME EXPR makes or changes one,
+; :let NAME edits it on the command line, :let drop NAME drops it.
+(def %let-cmd!
+  (fn (_ st args)
+    (def s (edit-song st))
+    (def had (if (null? args) () (%let-of s (first args))))
+    (match
+      ((null? args) (%put! st %help (%let-lines st)))
+      ((if (str=? (first args) "drop") (not (null? (rest args))) #f)
+        (if (null? (%let-of s (List ref 1 args))) (edit-message! st (Str8 append "No name " (List ref 1 args) ": :let lists them."))
+          (do (%change! st (song-drop-let s (List ref 1 args)))
+              (edit-message! st (Str8 append "Dropped " (List ref 1 args) ".")))))
+      ((not (%name? (first args))) (edit-message! st "A name is a word: :let NAME EXPR."))
+      ((null? (rest args))
+        (if (null? had) (edit-message! st (Str8 append "No name " (first args) ": :let " (first args) " EXPR makes it."))
+          (%put! st %input (pair (lit command) (Str8 append "let " (first args) " " (rest had))))))
+      (#t (%try! st "not a name"
+            (fn (_)
+              (%change! st (song-set-let s (first args) (Str8 join " " (rest args))))
+              (edit-message! st (Str8 append (first args) " is " (Str8 join " " (rest args)) "."))
+              ()))))))
 
 ; Each cell of the block made F of it; the mark kept, so a second
 ; change can follow.
@@ -801,6 +832,7 @@
     (match
       ((str=? cmd "effects") (%put! st %help (%effect-lines st)))
       ((str=? cmd "effect") (%effect-cmd! st args line))
+      ((str=? cmd "let") (%let-cmd! st args))
       ((str=? cmd "instruments") (%put! st %help (%instrument-lines st)))
       ((str=? cmd "patterns") (%put! st %help (%pattern-lines st)))
       ((str=? cmd "copy-instrument")
@@ -1212,6 +1244,9 @@
             (list "Octave typed in" (Str8 str (%get st %octave)) "octave " 1)
             (list "Step after a note" (Str8 str (%get st %step)) "step " 1)
             (list "Follow the playing" (if (%get st %follow) "on" "off") "set follow " ()))
+      (List map (fn (_ l) (list (Str8 append "Name " (first l)) (rest l) (Str8 append "let " (first l) " " (rest l)) ()))
+        (song-lets s))
+      (list (list "A new name" "" "let " ()))
       (List map (fn (_ i) (list (Str8 append "Effect " (Str8 str (+ i 1))) (%one-line (List ref i (song-effects s)))
                                 (Str8 append "effect " (Str8 str (+ i 1))) ()))
         (List range 0 (List length (song-effects s))))
@@ -1237,6 +1272,8 @@
         (%put! st %input (pair (lit command) (if (null? (List ref 3 line)) (List ref 2 line) (Str8 append (List ref 2 line) (List ref 1 line))))))
       ((if (eq? key (lit delete)) (Str8 starts? "Effect " (first line)) #f)
         (%command! st (Str8 append "effect drop " (Str8 sub 7 (- (Str8 length (first line)) 7) (first line)))))
+      ((if (eq? key (lit delete)) (Str8 starts? "Name " (first line)) #f)
+        (%command! st (Str8 append "let drop " (Str8 sub 5 (- (Str8 length (first line)) 5) (first line)))))
       ((%is? key " ") (%play! st (lit song)))
       (#t ()))))
 
@@ -1308,6 +1345,17 @@
   (fn (_ st)
     (def own (list "sine" "square" "triangle" "saw" "inverse-saw" "pulse" "noise" "metal"))
     (List append own (List filter (fn (_ n) (not (List includes? n own))) (%wave-names st)))))
+
+; Whether prop P's value is a name or a sum: one value, a word that is
+; not one of a wave, a pass or a layer, or a list headed by + - * / min
+; or max.
+(def %prop-named?
+  (fn (_ p)
+    (def one (if (pair? (rest p)) (if (null? (rest (rest p))) (List ref 1 p) ()) ()))
+    (match ((List includes? (%prop-name p) (list (lit wave) (lit pass) (lit layer) (lit voice))) #f)
+           ((symbol? one) #t)
+           ((pair? one) (List includes? (first one) (list (lit +) (lit -) (lit *) (lit /) (lit min) (lit max))))
+           (#t #f))))
 
 ; The prop P stepped by D: a number within its range, a wave or a pass
 ; to the next or the one before, a layer to the other; nil when P is
@@ -1443,7 +1491,11 @@
           (do (%set-envelope! st name (List remove at 1 points)) (%put! st %env-at (%max 0 (- at 1))))))
       ; Any other prop.
       ((not (null? step))
-        ((fn (_ p) (if (null? p) (edit-message! st (Str8 append "Enter types " (symbol->str (%prop-name prop)) "'s value."))
+        ((fn (_ p) (if (null? p)
+                     (edit-message! st
+                       (if (%prop-named? prop)
+                         (Str8 append (symbol->str (%prop-name prop)) " is worked out from a name: Enter types it, F12 lists the names.")
+                         (Str8 append "Enter types " (symbol->str (%prop-name prop)) "'s value.")))
                      (%set-props! st name (List update pi p props))))
          (%prop-stepped st prop step)))
       ((if (%is? key " ") (eq? (%prop-name prop) (lit layer)) #f) (%set-props! st name (List update pi (%prop-stepped st prop 1) props)))
