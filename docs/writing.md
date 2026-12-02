@@ -701,9 +701,17 @@ can have any number of them, the same kind more than once.
         at once when it would go over and back up over RELEASE-MS.  Put
         it last, as a safety against clipping.
 
+    (convolve WAVE WET [MS])
+        The mix heard through a recorded room, plate or spring: the
+        first MS (2000) of the sample WAVE, a (wave NAME (sample FILE
+        ...)), taken as its impulse response, WET percent of the
+        impulse's energy added.  A song whose WAVE is missing, or is a
+        wave table, is refused before it plays.  A changed convolve
+        starts its room afresh.
+
 A sensible order is the one a studio would use: what colours the sound
 first (chorus, phase, drive, sweep, crush), then the space it is in
-(echo, reverb), then the limit.  When a game changes from one song to
+(echo, reverb, convolve), then the limit.  When a game changes from one song to
 the next, an effect of the same kind in the same place carries on
 ringing, so songs that share their effects change smoothly.
 

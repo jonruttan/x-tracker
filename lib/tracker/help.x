@@ -237,6 +237,7 @@
         (list "crush" "(crush BITS HZ)" "BITS of each sample's 16 kept, held HZ times a second")
         (list "sweep" "(sweep LOW-HZ HIGH-HZ PERIOD-MS RES)" "a resonant low-pass swept up and back: an auto-wah")
         (list "limit" "(limit CEILING RELEASE-MS)" "the mix held under CEILING percent of full scale")
+        (list "convolve" "(convolve WAVE WET [MS])" "the mix through the first MS (2000) of the sample WAVE as a room's impulse, WET percent added")
         (list "instrument" "(instrument NAME PROP ...)" "an instrument (:help instruments)")
         (list "pattern" "(pattern NAME (INSTRUMENT \"CELLS\") ...)" "a pattern: a channel each, a cell a row")
         (list "order" "(order NAME ...)" "the patterns in the order they play")))
