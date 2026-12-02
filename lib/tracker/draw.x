@@ -15,7 +15,7 @@
 (import x/type/vector)
 (import x/tui/screen)
 (import x/core/doors int/ int% int+ int- int< int= str-byte-len str-byte-ref str-byte-sub)
-(import tracker/song song-name song-order song-prop song-pattern pattern-rows song-instruments)
+(import tracker/song song-name song-order song-prop song-rate-text song-pattern pattern-rows song-instruments)
 (import tracker/cell cell-columns)
 (import tracker/edit %page-hints %song-settings %samples %envelope %instrument-form %picked-instrument %write-form %wave-name
   %props-lacking %picked-sample %sample-args %sound %sample-fields %field-value %heard-pattern %struck %input-field)
@@ -163,7 +163,7 @@
 
 ; The title bar, COLS wide: the file, the song, its settings, the
 ; editor's, and what plays.  On a narrow screen the least needed go
-; first: rows and ticks, octave and step, bpm and the player's
+; first: rows and ticks, octave and step, bpm (or the tick rate) and the player's
 ; settings, the song's name; what plays and the file stay.
 (def %title
   (fn (_ st cols)
@@ -176,7 +176,9 @@
             (pair 0 (Str8 append " x-tracker  " (if (null? (%get st %path)) "(no file)" (%get st %path))
                       (if (file-changed? (%get st %doc)) " [+]" "")))
             (pair 2 (Str8 append "   \"" (song-name s) "\""))
-            (pair 3 (Str8 append "   bpm " (Str8 str (song-prop s "bpm" 90))))
+            (pair 3 ((fn (_ r) (if (null? r) (Str8 append "   bpm " (Str8 str (song-prop s "bpm" 90)))
+                                 (Str8 append "   tick-rate " r)))
+                     (song-rate-text s)))
             (pair 5 (Str8 append "  rows " (Str8 str (song-prop s "rows" 4))))
             (pair 5 (Str8 append "  ticks " (Str8 str (song-prop s "ticks" 6))))
             (pair 4 (Str8 append "   octave " (Str8 str (%get st %octave))))

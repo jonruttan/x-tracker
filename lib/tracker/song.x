@@ -144,6 +144,20 @@
     ((fn (_ i) (if (if (null? i) #t (null? (rest (List ref 3 i)))) default (List ref 1 (List ref 3 i))))
      (%sg-text-item s key ()))))
 
+; The song's (tick-rate NUM DEN) as (NUM . DEN), DEN 1 when not given,
+; or nil.
+(def %sg-rate
+  (fn (_ s)
+    ((fn (_ i) (if (if (null? i) #t (null? (rest (List ref 3 i)))) ()
+                 ((fn (_ ws) (pair (List ref 1 ws) (if (null? (rest (rest ws))) 1 (List ref 2 ws)))) (List ref 3 i))))
+     (%sg-text-item s "tick-rate" ()))))
+
+; The song's tick rate as text, NUM or NUM/DEN, or nil.
+(def song-rate-text
+  (fn (_ s)
+    ((fn (_ r) (if (null? r) () (Str8 append (Str8 str (first r)) (if (= 1 (rest r)) "" (Str8 append "/" (Str8 str (rest r)))))))
+     (%sg-rate s))))
+
 ; The instruments' names, in order.
 (def song-instruments
   (fn (_ s) (List map (fn (_ i) (Str8 str (List ref 1 (List ref 3 i)))) (List filter (fn (_ i) (str=? (List ref 4 i) "instrument")) (%sg-of s (lit text))))))
@@ -660,7 +674,7 @@
                  (List append (List repeat (- (List length block) (List length made)) ".") (List drop (+ r1 1) cells))))
     (List update c (pair (first (List ref c chs)) (List take rows (List append (List take r0 cells) made after))) chs)))
 (provide tracker/song song-from-node song-parse song-new song-name song-items song-rename song-patterns song-pattern
-  song-order song-prop song-instruments song-instrument-text song-waves song-wave-forms song-set-wave-form song-lets song-let-problem song-set-let song-drop-let song-set-pattern song-drop-pattern song-set-order
+  song-order song-prop song-rate-text song-instruments song-instrument-text song-waves song-wave-forms song-set-wave-form song-lets song-let-problem song-set-let song-drop-let song-set-pattern song-drop-pattern song-set-order
   song-set-prop song-set-instrument pattern-rows pattern-cell pattern-set-cell pattern-resize pattern-insert-row
   pattern-delete-row pattern-add-channel pattern-drop-channel song-form song-text song-cell-problem
   song-effects song-set-effect song-drop-effect song-copy-instrument song-rename-instrument song-drop-instrument

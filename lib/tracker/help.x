@@ -219,7 +219,10 @@
         (list "c" "/cN" "cut: let go N ticks into the row")
         (list "d" "/dN" "delay: start N ticks into the row, on the note's own cell")
         (list "r" "/rN" "retrigger: start again every N ticks")
-        (list "e" "/eMS,P,N" "echo: the note again MS ms later at P percent (50), N times (1), each at P percent of the one before")))
+        (list "e" "/eMS,P,N" "echo: the note again MS ms later at P percent (50), N times (1), each at P percent of the one before")
+        (list "m" "/mNUM,DEN" "tick rate: NUM/DEN ticks a second (DEN 1) from this row on, in every channel")
+        (list "k" "/kN" "ticks a row: N from this row on, in every channel")
+        (list "h" "/hN" "hold: this row lasts N rows more (1), its notes held, not struck again")))
 
 ; A song's items: its props and the effects over its mix.
 (def %hp-song
@@ -228,6 +231,7 @@
         (list "ticks" "(ticks N)" "ticks a row, the clock a cell's effects run on (6)")
         (list "tension-bpm" "(tension-bpm N)" "beats a minute added at full tension (0)")
         (list "let" "(let NAME EXPR)" "a name a number can be: an integer, a name before it, or a sum (:help names)")
+        (list "tick-rate" "(tick-rate NUM DEN)" "NUM/DEN ticks a second, in place of bpm: a row is its ticks")
         (list "echo" "(echo MS FB WET)" "the mix delayed MS, FB percent fed back, WET percent added")
         (list "reverb" "(reverb SIZE DECAY WET)" "a room SIZE percent of a middling one, DECAY percent fed back")
         (list "phase" "(phase LEAST-MS MOST-MS PERIOD-MS FB WET)" "a short delay swept: a phaser at a ms or two, a flanger at more")

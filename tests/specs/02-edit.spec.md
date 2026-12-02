@@ -300,6 +300,19 @@ Songs   up, down: pick   Enter: edit it   Escape: close   :song NAME makes one
 ---
     (" x-tracker  t.xon   \"tune\"   bpm 90  rows 4  ticks 6   octave 4  step 1   (no sound)" " x-tracker  t.xon   \"tune\"   bpm 90   octave 4  step 1   (no sound)" " x-tracker  t.xon   \"tune\"   bpm 90   (no sound)" " x-tracker  t.xon   \"tune\"   (no sound)" " x-tracker  t.xon   (no sound)")
 
+### a song with a tick rate shows it in the title in place of bpm, its DEN when it is not 1
+
+```tracker
+(def title (fn (_ rate)
+  (def st (edit-make (file-parse (Str8 append "(song \"tune\" " rate " (instrument a (wave sine)) (pattern p (a \"C4\")) (order p))")) "t.xon" ()))
+  (def s (Screen make 6 120))
+  (spec-draw! st s)
+  (Str8 trim-right (Screen row-text s 0))))
+(write (list (title "(tick-rate 50)") (title "(tick-rate 1000 3)")))
+```
+---
+    (" x-tracker  t.xon   \"tune\"   tick-rate 50  rows 4  ticks 6   octave 4  step 1   (no sound)" " x-tracker  t.xon   \"tune\"   tick-rate 1000/3  rows 4  ticks 6   octave 4  step 1   (no sound)")
+
 ### a list too wide for the screen, with nothing to pick in it, pages as the help does
 
 ```tracker

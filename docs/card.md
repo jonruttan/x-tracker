@@ -66,10 +66,11 @@ x -l tracker -- help /v | head -1 -> cell effect  /vD,P
 | `(ticks N)`                        | ticks a row, the effects' clock (6)   |
 | `(tension-bpm N)`                  | beats a minute more at full tension (0) |
 | `(let NAME EXPR)`                  | a name a number can be: `(* 2 row)`   |
+| `(tick-rate NUM DEN)`              | NUM/DEN ticks a second, in place of bpm |
 | `(instrument NAME PROP ...)`       | an instrument                         |
 | `(pattern NAME (INSTRUMENT "CELLS") ...)` | a channel each, a cell a row  |
 | `(order NAME ...)`                 | the patterns in the order they play   |
-| a row's length                     | 60000 / (bpm x rows) milliseconds     |
+| a row's length                     | 60000/(bpm x rows) ms; ticks/rate s   |
 
 ```tracker
 (song "none" (instrument t)  ; -> none  Tracker: the song has no order
@@ -124,6 +125,9 @@ x -l tracker -- help /v | head -1 -> cell effect  /vD,P
 | `/dN`      | delay: start N ticks into the row                            |
 | `/rN`      | retrigger: start again every N ticks                         |
 | `/eMS,P,N` | echo: again MS ms later at P percent (50), N times (1)       |
+| `/mNUM,DEN` | tick rate: NUM/DEN ticks a second from this row (DEN 1)     |
+| `/kN`      | ticks a row: N from this row                                 |
+| `/hN`      | hold: this row lasts N rows more (1), struck once            |
 
 ## Instruments
 
