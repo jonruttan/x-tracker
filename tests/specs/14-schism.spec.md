@@ -38,6 +38,16 @@ function keys, over x-tracker's own song.
 ---
     (("a" "C4:50/v20,6" "D4/f30" "./c0" "-"))
 
+### the time's effects, m, k and h, are typed in the effect column as the others are
+
+```tracker
+(def st (edit-make (file-parse "(song \"t\" (instrument a (wave sine)) (pattern p (a \"C4 D4 E4\")) (order p))") () ()))
+(spec-keys! st (list 'right 'right 'right "k" "3" 'enter 'enter "h" 'enter 'enter "m" "25,2" 'enter))
+(write (song-pattern (edit-song st) "p"))
+```
+---
+    (("a" "C4/k3" "D4/h" "E4/m25,2"))
+
 ### the screen shows a cut as ^^^, a let-go as ===, the effects cut to fit with +
 
 ```tracker

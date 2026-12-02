@@ -29,7 +29,7 @@
 (import x/codec/xon)
 (import x/tui/screen)
 (import x/core/doors int/ int% int+ int- int< int= str-byte-len str-byte-ref str-byte-sub str->sym)
-(import tracker/song song-new song-name song-rename song-patterns song-pattern song-order song-prop
+(import tracker/song song-new song-name song-rename song-patterns song-pattern song-order song-prop song-rate-text
   song-instruments song-instrument-text song-waves song-set-pattern song-set-order song-set-prop song-set-instrument
   pattern-rows pattern-cell pattern-set-cell pattern-resize pattern-insert-row pattern-delete-row
   pattern-add-channel pattern-drop-channel song-cell-problem song-effects song-set-effect song-drop-effect
@@ -1203,7 +1203,9 @@
     (def s (edit-song st))
     (List append
       (list (list "Name" (song-name s) (Str8 append "rename " (song-name s)) ())
-            (list "Tempo, beats a minute" (Str8 str (song-prop s "bpm" 90)) "bpm " 1)
+            ((fn (_ r) (if (null? r) (list "Tempo, beats a minute" (Str8 str (song-prop s "bpm" 90)) "bpm " 1)
+                         (list "Tick rate, ticks a second" r "" ())))
+             (song-rate-text s))
             (list "Rows a beat" (Str8 str (song-prop s "rows" 4)) "rows " 1)
             (list "Ticks a row" (Str8 str (song-prop s "ticks" 6)) "ticks " 1)
             (list "Tempo added at full tension" (Str8 str (song-prop s "tension-bpm" 0)) "tension-bpm " 1)
@@ -1945,7 +1947,7 @@
 ; --- the pattern editor's columns ---------------------------------------------------
 
 (def %digits (list "0" "1" "2" "3" "4" "5" "6" "7" "8" "9"))
-(def %effect-letters (list "a" "v" "s" "p" "t" "f" "l" "w" "o" "x" "y" "c" "d" "r" "e"))
+(def %effect-letters (list "a" "v" "s" "p" "t" "f" "l" "w" "o" "x" "y" "c" "d" "r" "e" "m" "k" "h"))
 
 ; A key in the instrument, volume or effect column: digits make the
 ; instrument or the volume, . clears the volume or the effects, a
