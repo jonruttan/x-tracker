@@ -94,6 +94,28 @@ spec-play!.  Nothing here opens an audio device.
 ---
     ("x-tracker: no wave named spec-reedy: make it with :wave spec-reedy AMP ..., or a (wave spec-reedy AMP ...) form beside the songs or in the instrument; -w SONGS.xon borrows the waves of another song file" #t #t)
 
+### a song's convolve plays through the sample it names, and one naming no sample is refused before it plays
+
+```tracker
+(import x/audio/mixer)
+(import x/core/doors mem-set ptr-set! str->ptr str-make)
+(def pcm (str-make 32))
+(mem-set (str->ptr pcm) 0 32)
+(ptr-set! (str->ptr pcm) 1 64 1)
+(Mixer sample! 'spec-hall pcm 16 8000 "C4")
+(def wet (fn (_ w) (song-parse (Str8 append "(song \"s\" (bpm 240) (rows 4)\n  (convolve " w " 30 2)\n  (instrument a (wave sine))\n  (pattern p (a \"C4 . E4 .\"))\n  (order p))"))))
+(def pl (player-open (spec-front) ()))
+(player-start! pl (wet "spec-hall") 'song 0 ())
+(player-pump! pl)
+(def heard (player-playing? pl))
+(def pl2 (player-open (spec-front) ()))
+(write (list heard
+             (guard (e (e msg)) (player-start! pl2 (wet "spec-nohall") 'song 0 ()))
+             (guard (e (e msg)) (player-start! pl2 (wet "sine") 'song 0 ()))))
+```
+---
+    (#t "x-tracker: no wave named spec-nohall: make it with :wave spec-nohall AMP ..., or a (wave spec-nohall AMP ...) form beside the songs or in the instrument; -w SONGS.xon borrows the waves of another song file" "x-tracker: a convolve takes a sample, and sine is a wave table: make it with (wave sine (sample FILE ...))")
+
 ### a wave made in its instrument plays as one beside the songs would
 
 ```tracker

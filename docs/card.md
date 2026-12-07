@@ -175,6 +175,7 @@ x -l tracker -- help /v | head -1 -> cell effect  /vD,P
 | `(crush BITS HZ)`              | BITS of 16 kept, held HZ times a second  |
 | `(sweep LOW-HZ HIGH-HZ PERIOD-MS RES)` | a resonant low-pass swept        |
 | `(limit CEILING RELEASE-MS)`   | held under CEILING percent of full scale |
+| `(convolve WAVE WET [MS])`     | through the sample WAVE as a room's impulse |
 
 ## Editor keys
 
