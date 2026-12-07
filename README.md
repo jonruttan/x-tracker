@@ -80,7 +80,7 @@ Notes are typed on two rows of the keyboard as on a piano's keys:
 and heard as they are typed.  The function keys go to the pages:
 
     F1 help   F2 pattern   F3 samples   F4 instruments, their props and envelopes
-    F11 order list   F12 song settings   F9 open   F10 ctrl-s write
+    F11 order list   F12 song settings and names   F9 open   F10 ctrl-s write
     F5 play, and what plays   F6 the pattern   F7 from the row   F8 stop
     Ctrl-F5 play   Shift-F8 pause   ctrl-q quit
 
@@ -212,6 +212,8 @@ text is:
                                       drive crush sweep limit
     :effect K  :effect K (NAME N ...)  edit the Kth, or put it in
     :effect drop K                    drop the Kth
+    :let NAME EXPR                    a name a number can be: (* 2 row)
+    :let  :let NAME  :let drop NAME   list the names, edit one, drop one
     :instruments                      list the instruments, and where each
                                       plays
     :instrument NAME                  edit an instrument's form, or make it
