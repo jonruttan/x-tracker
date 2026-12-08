@@ -31,7 +31,7 @@
         (list () "Tab on F4" "its props: up down pick, left right change, Space a layer, Enter type it, Insert add, Delete drop")
         (list (list (lit page-info)) "F5 Alt-5" "what plays, the song played")
         (list (list (lit page-order)) "F11 Alt-6" "the order list: L on a first place and L on a last loops them; L again stops")
-        (list (list (lit page-song)) "F12 Alt-7" "the song's settings")
+        (list (list (lit page-song)) "F12 Alt-7" "the song's settings, its names and its effects: Enter edits one, Delete drops it")
         (list () ":page NAME" "the page named, or the one its name starts with: :page o the order")
         (list () "F9" "open a file, as :open")
         (list () "F10 ctrl-s" "write the file, as :w")
@@ -181,6 +181,8 @@
         (list "effects" ":effects" "list the effects over the whole mix, in the order they run")
         (list "effect" ":effect (NAME N ...)" "add an effect over the mix (:help song lists them)"
               "  :effect K edits the Kth, :effect K (NAME N ...) replaces it, :effect drop K drops it")
+        (list "let" ":let NAME EXPR" "make or change a name a number can be: :let gap (* 3 tick)"
+              "  :let lists them, :let NAME edits one, :let drop NAME drops it (:help names)")
         (list "waves" ":waves  :waves keep" "list the waves the songs name and where each comes from;"
               "  keep copies the ones borrowed from -w files into this file")
         (list "wave" ":wave NAME [AMP ...]" "show a wave, or make or change it: the strengths of its harmonics")
@@ -233,6 +235,7 @@
         (list "rows" "(rows N)" "rows a beat (4)")
         (list "ticks" "(ticks N)" "ticks a row, the clock a cell's effects run on (6)")
         (list "tension-bpm" "(tension-bpm N)" "beats a minute added at full tension (0)")
+        (list "let" "(let NAME EXPR)" "a name a number can be: an integer, a name before it, or a sum (:help names)")
         (list "tick-rate" "(tick-rate NUM DEN)" "NUM/DEN ticks a second, in place of bpm: a row is its ticks")
         (list "echo" "(echo MS FB WET)" "the mix delayed MS, FB percent fed back, WET percent added")
         (list "reverb" "(reverb SIZE DECAY WET)" "a room SIZE percent of a middling one, DECAY percent fed back")
@@ -242,6 +245,7 @@
         (list "crush" "(crush BITS HZ)" "BITS of each sample's 16 kept, held HZ times a second")
         (list "sweep" "(sweep LOW-HZ HIGH-HZ PERIOD-MS RES)" "a resonant low-pass swept up and back: an auto-wah")
         (list "limit" "(limit CEILING RELEASE-MS)" "the mix held under CEILING percent of full scale")
+        (list "convolve" "(convolve WAVE WET [MS])" "the mix through the first MS (2000) of the sample WAVE as a room's impulse, WET percent added")
         (list "instrument" "(instrument NAME PROP ...)" "an instrument (:help instruments)")
         (list "pattern" "(pattern NAME (INSTRUMENT \"CELLS\") ...)" "a pattern: a channel each, a cell a row")
         (list "order" "(order NAME ...)" "the patterns in the order they play")))
@@ -347,6 +351,19 @@
         "  Escape or O       stop"
         ":order NAME ... sets the whole order at once."))
 
+; The names topic: what a number in a song can be instead.
+(def %hp-name-lines
+  (list "A number in an instrument, a song effect or a cell's effect can be a name, worked out as it plays:"
+        "  bpm    beats a minute as played, its tension and the pace in it"
+        "  rows   rows a beat          ticks  ticks a row"
+        "  row    a row's ms           beat   a beat's ms        tick   a tick's ms"
+        "A song names more with (let NAME EXPR), each from the names before it:"
+        "  (song \"s\" (bpm 96) (let gap (* 2 row)) (echo gap 30 16) ...)  ; two rows on at any tempo"
+        "EXPR is an integer, a name, or a sum of them: (+ A B ...) (- A B ...) (* A B ...) (/ A B) (min A B ...) (max A B ...)."
+        "An instrument or a song effect takes a sum where a number goes; a cell's effect takes a name and no sum: C4/ehalf,30,1."
+        "A word a prop takes, (wave sine) (pass low) (layer calm), is never a name.  m, k and h take numbers."
+        ":let NAME EXPR makes or changes one, :let lists them, :let drop NAME drops one; F12 lists them to edit."))
+
 (def %hp-wave-lines
   (list "A wave is made once, beside the songs or in the instrument that plays it:"
         "  (wave glass 5 0 0 2 0 0 0 1)                   ; beside the songs, for any instrument"
@@ -377,6 +394,7 @@
         (list "song" "a song's props and the effects over its mix" (fn (_) (%hp-entry-lines %hp-song 44)))
         (list "instruments" "an instrument's props, and its voices'" (fn (_) (%hp-entry-lines %hp-props 24)))
         (list "waves" "the mixer's own waves, harmonics, and where waves are kept" (fn (_) %hp-wave-lines))
+        (list "names" "the names a number can be, and (let NAME EXPR)" (fn (_) %hp-name-lines))
         (list "order" "the order, edited in place with O" (fn (_) %hp-order-lines))
         (list "settings" "the settings file and :set" (fn (_)
                                                         (List append

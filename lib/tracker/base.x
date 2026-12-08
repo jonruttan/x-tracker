@@ -8,7 +8,7 @@
 
 (import tracker/node node-tokens node-read node-form? node-text node-parts node-head node-value)
 (import tracker/song song-from-node song-parse song-new song-name song-items song-rename song-patterns song-pattern
-  song-order song-prop song-instruments song-instrument-text song-waves song-wave-forms song-set-wave-form song-set-pattern song-drop-pattern song-set-order
+  song-order song-prop song-instruments song-instrument-text song-waves song-wave-forms song-set-wave-form song-lets song-let-problem song-set-let song-drop-let song-set-pattern song-drop-pattern song-set-order
   song-set-prop song-set-instrument pattern-rows pattern-cell pattern-set-cell pattern-resize pattern-insert-row
   pattern-delete-row pattern-add-channel pattern-drop-channel song-form song-text song-cell-problem
   song-effects song-set-effect song-drop-effect song-copy-instrument song-rename-instrument song-drop-instrument

@@ -31,7 +31,7 @@ misspelt effect is caught here.
       (player-start! pl s 'once 0 ())
       (def spin (fn (self n) (if (if (< 0 n) (not (player-over? pl)) #f) (do (spec-play! 1000000) (player-pump! pl) (Heap collect) (self (- n 1))) n)))
       (def unknown
-        (List filter (fn (_ h) (not (List includes? h '(bpm rows ticks tension-bpm tick-rate echo reverb phase chorus drive crush sweep limit instrument pattern order))))
+        (List filter (fn (_ h) (not (List includes? h '(bpm rows ticks tension-bpm tick-rate let echo reverb phase chorus drive crush sweep limit instrument pattern order))))
           (List map first (List filter pair? (rest (rest (song-form s ())))))))
       (if (null? unknown) (< 0 (spin 600)) unknown))))
 (def results

@@ -207,8 +207,18 @@ document and written back, and the songs in it.
   (pattern verse
     (lead "C4 D4"))
   (order verse verse))
-(("(echo 200 30 10)" "(limit 90 100)") ("verse") () "x-tracker: an effect is (NAME N ...), NAME one of echo reverb phase chorus drive crush sweep limit")
+(("(echo 200 30 10)" "(limit 90 100)") ("verse") () "x-tracker: an effect is (NAME N ...), NAME one of echo reverb phase chorus drive crush sweep limit convolve")
 ```
+
+### a convolve is an effect, and the sample it names is one of the song's waves
+
+```tracker
+(def s (song-parse "(song \"t\" (convolve hall 30)\n  (instrument a (wave sine))\n  (instrument b (wave hall))\n  (pattern p (a \"C4\"))\n  (order p))"))
+(def s2 (song-set-effect s 1 "(convolve plate 20 500)"))
+(write (list (song-effects s) (song-waves s) (song-effects s2) (song-waves s2)))
+```
+---
+    (("(convolve hall 30)") ("sine" "hall") ("(convolve hall 30)" "(convolve plate 20 500)") ("sine" "hall" "plate"))
 
 ### a block is copied, pasted, transposed and set to a gain; channels move
 

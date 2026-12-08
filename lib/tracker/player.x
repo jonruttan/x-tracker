@@ -237,23 +237,29 @@
 ; ORDER turned to start at AT.
 (def %pl-turn (fn (_ order at) (List append (List drop at order) (List take at order))))
 
-; The first wave named by an instrument of song form F that the mixer
-; does not have, or nil.
+; Whether FORM is (HEAD NAME ...), NAME a symbol.
+(def %pl-names? (fn (_ head form) (if (pair? form) (if (eq? (first form) head) (if (pair? (rest form)) (symbol? (List ref 1 form)) #f) #f) #f)))
+
+; The WAVE of each (convolve WAVE ...) over song form F.
+(def %pl-convolved
+  (fn (_ f) (List map (fn (_ x) (List ref 1 x)) (List filter (fn (_ x) (%pl-names? (lit convolve) x)) (rest (rest f))))))
+
+; The first wave named by an instrument or a convolve of song form F that
+; the mixer does not have, or nil.
 (def %pl-missing-wave
   (fn (_ f)
     (def named
       (List flat-map
         (fn (_ x)
           (if (if (pair? x) (eq? (first x) (lit instrument)) #f)
-            (List map (fn (_ prop) (List ref 1 prop))
-              (List filter (fn (_ prop) (if (pair? prop) (if (eq? (first prop) (lit wave)) (if (pair? (rest prop)) (symbol? (List ref 1 prop)) #f) #f) #f))
-                (rest (rest x))))
+            (List map (fn (_ prop) (List ref 1 prop)) (List filter (fn (_ prop) (%pl-names? (lit wave) prop)) (rest (rest x))))
             ()))
         (rest (rest f))))
-    (List find (fn (_ w) (null? (guard (e ()) (Mixer wave w)))) named)))
+    (List find (fn (_ w) (null? (guard (e ()) (Mixer wave w)))) (List append named (%pl-convolved f)))))
 
-; Song form F, when the mixer has every wave it names.  Raises a label
-; 'value for one it does not have, before the tracker meets it mid-block.
+; Song form F, when the mixer has every wave it names and each wave a
+; convolve names is a sample.  Raises a label 'value for one it does not
+; have or one that is no sample, before the tracker meets it mid-block.
 (def %pl-waves-known
   (fn (_ f)
     ((fn (_ w)
@@ -261,6 +267,11 @@
          (Err raise (lit value)
            ((fn (_ n) (Str8 append "x-tracker: no wave named " n ": make it with :wave " n " AMP ..., or a (wave " n " AMP ...) form beside the songs or in the instrument; -w SONGS.xon borrows the waves of another song file")) (symbol->str w)) ())))
      (%pl-missing-wave f))
+    ((fn (_ w)
+       (unless (null? w)
+         (Err raise (lit value)
+           ((fn (_ n) (Str8 append "x-tracker: a convolve takes a sample, and " n " is a wave table: make it with (wave " n " (sample FILE ...))")) (symbol->str w)) ())))
+     (List find (fn (_ w) (not (null? (List ref 2 (Mixer wave w))))) (%pl-convolved f)))
     f))
 
 ; --- who is heard ------------------------------------------------------------

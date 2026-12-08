@@ -12,7 +12,7 @@ line's help word, and a check that it leaves nothing out.
 (write (help-topics))
 ```
 ---
-    ("keys" "commands" "cells" "effects" "song" "instruments" "waves" "order" "settings" "cli")
+    ("keys" "commands" "cells" "effects" "song" "instruments" "waves" "names" "order" "settings" "cli")
 
 ### every command the help names is one the editor knows
 
@@ -122,7 +122,7 @@ keys: every key, and the action :set key binds it by   (2 above)   (106 below)
   F2 Alt-2                    the pattern editor
   F3 Alt-3                    the samples: their settings, and their sound drawn and edited
   F4 Alt-4                    the instruments, and an instrument's props and envelope edited
-("Help: :help TOPIC, or :help WORD for every command, effect, prop or setting named WORD   (4 below)" " ? help   Space play   p pattern   : command")
+("Help: :help TOPIC, or :help WORD for every command, effect, prop or setting named WORD   (5 below)" " ? help   Space play   p pattern   : command")
 ```
 
 ### :help TOPIC opens its page, :help WORD its entries, and a word with none is said

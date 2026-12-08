@@ -65,6 +65,7 @@ x -l tracker -- help /v | head -1 -> cell effect  /vD,P
 | `(rows N)`                         | rows a beat (4)                       |
 | `(ticks N)`                        | ticks a row, the effects' clock (6)   |
 | `(tension-bpm N)`                  | beats a minute more at full tension (0) |
+| `(let NAME EXPR)`                  | a name a number can be: `(* 2 row)`   |
 | `(tick-rate NUM DEN)`              | NUM/DEN ticks a second, in place of bpm |
 | `(instrument NAME PROP ...)`       | an instrument                         |
 | `(pattern NAME (INSTRUMENT "CELLS") ...)` | a channel each, a cell a row  |
@@ -174,13 +175,14 @@ x -l tracker -- help /v | head -1 -> cell effect  /vD,P
 | `(crush BITS HZ)`              | BITS of 16 kept, held HZ times a second  |
 | `(sweep LOW-HZ HIGH-HZ PERIOD-MS RES)` | a resonant low-pass swept        |
 | `(limit CEILING RELEASE-MS)`   | held under CEILING percent of full scale |
+| `(convolve WAVE WET [MS])`     | through the sample WAVE as a room's impulse |
 
 ## Editor keys
 
 | Key                        | Does                                         |
 |----------------------------|----------------------------------------------|
 | `F1` `F2` `F3` `F4`        | help; the pattern; samples; instruments      |
-| `F11` `F12`                | the order list; the song's settings          |
+| `F11` `F12`                | the order list; the song's settings and names |
 | `F9`, `F10` or `ctrl-s`    | open a file; write it                        |
 | `F5`                       | play, and show what plays                    |
 | `F6` `F7` `F8`             | play the pattern; from the mark or row; stop |
@@ -235,6 +237,7 @@ x -l tracker -- help /v | head -1 -> cell effect  /vD,P
 | `:song [NAME]`                 | edit or make a song; alone, pick one     |
 | `:rename NAME` `:copy-song NAME` `:drop-song` | rename, copy, drop the song |
 | `:bpm N` `:rows N` `:ticks N` `:tension-bpm N` | the song's timing        |
+| `:let NAME EXPR` `:let drop NAME` | make, change, drop a name; alone, list |
 | `:order NAME ...`              | the order the patterns play in           |
 | `:pattern NAME`                | edit a pattern, made if it is new        |
 | `:patterns`                    | list the patterns                        |
