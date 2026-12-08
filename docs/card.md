@@ -185,8 +185,10 @@ x -l tracker -- help /v | head -1 -> cell effect  /vD,P
 | `F11` `F12`                | the order list; the song's settings and names |
 | `F9`, `F10` or `ctrl-s`    | open a file; write it                        |
 | `F5`                       | play, and show what plays                    |
-| `F6` `F7` `F8`             | play the pattern; from the row; stop         |
+| `F6` `F7` `F8`             | play the pattern; from the mark or row; stop |
+| `Ctrl-F6` `Ctrl-F7`        | the pattern from the row; mark the row       |
 | `Ctrl-F5` `Shift-F8`       | play, staying on the page; pause, or play on |
+| `Shift-F10`                | render the song to a WAV file                |
 | `z s x d c v g b h n j m ,` | a note, C to C, in the octave               |
 | `q 2 w 3 e r 5 t 6 y 7 u i` | a note, the octave above                    |
 | `.` or Delete, `-`, `1`    | hold; let go; cut                            |
@@ -219,6 +221,7 @@ x -l tracker -- help /v | head -1 -> cell effect  /vD,P
 | `V`, `Y` `X` `P`           | mark from the cursor; copy, cut, paste       |
 | `Alt-C` `Alt-Z`            | copy; cut                                    |
 | `Alt-P` `Alt-O` `Alt-M`    | paste pushing down; over; into the holds     |
+| `Alt-Y`                    | swap: paste over, copy what was there        |
 | `Alt-Q` `Alt-A`            | a semitone up, down; with Shift an octave    |
 | `Alt-K` `Alt-X`            | slide the gains; the first effect's numbers  |
 | `Alt-W` `Alt-V` `Alt-J`    | clear the gains; set them; take them up or down |

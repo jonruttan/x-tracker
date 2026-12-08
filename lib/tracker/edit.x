@@ -51,7 +51,7 @@
 (import tracker/field history-keep history-kind)
 (import tracker/config config-default config-set-text! config-get config-put! config-style config-key config-lines
   config-backup!)
-(import tracker/state %blanks %pad %doc %path %song %pattern %at %row %chan %top %left %octave %step %msg %input %undo %redo %player %quit %help %warned %heard %follow %pick %stale %borrowed %config %order-at %mark %clip %loop-at %browse %page %field %digit %mark-end %inst-at %env-at %env-held %setting-at %sample-at %sample-field %sample-cache %sample-peaks %paused %targets %drag %input-at %midi-held %order-loop %order-loop-at %history %history-path %prop-at %slots %get %put! %max %min %same? %num edit-song edit-doc edit-quit? edit-message edit-message! edit-player edit-place %channels %rows %block %style %target! %browse-hint )
+(import tracker/state %blanks %pad %doc %path %song %pattern %at %row %chan %top %left %octave %step %msg %input %undo %redo %player %quit %help %warned %heard %follow %pick %stale %borrowed %config %order-at %mark %clip %loop-at %browse %page %field %digit %mark-end %inst-at %env-at %env-held %setting-at %sample-at %sample-field %sample-cache %sample-peaks %paused %targets %drag %input-at %midi-held %order-loop %order-loop-at %history %history-path %prop-at %play-mark %slots %get %put! %max %min %same? %num edit-song edit-doc edit-quit? edit-message edit-message! edit-player edit-place %channels %rows %block %style %target! %browse-hint )
 
 
 ; The pattern to edit in song S: the first of its order, or its first
@@ -312,6 +312,61 @@
   (fn (_ st)
     (%start! st (if (null? (%get st %at)) (lit pattern) (lit song)) (%get st %row) () #f
       (Str8 append "Playing from row " (Str8 str (%get st %row)) "."))))
+
+; Ctrl-F6: the pattern edited played from the cursor's row, alone.
+(def %play-pattern-here!
+  (fn (_ st)
+    (%start! st (lit pattern) (%get st %row) () #f
+      (Str8 append "Playing the pattern from row " (Str8 str (%get st %row)) "."))))
+
+; Ctrl-F7: the cursor's place marked for F7 to play from; at the mark,
+; the mark taken away.
+(def %play-mark-key!
+  (fn (_ st)
+    (def here (list (%get st %at) (%get st %pattern) (%get st %row)))
+    (def m (%get st %play-mark))
+    (if (if (pair? m) (if (str=? (List ref 1 m) (List ref 1 here)) (= (List ref 2 m) (List ref 2 here)) #f) #f)
+      (do (%put! st %play-mark ()) (edit-message! st "The playback mark is taken away: F7 plays from the cursor's row."))
+      (do (%put! st %play-mark here)
+          (edit-message! st (Str8 append "Playback mark at row " (Str8 str (%get st %row)) " of " (%get st %pattern)
+                              ": F7 plays from it, Ctrl-F7 here again takes it away."))))))
+
+; F7: the song played from the playback mark, its place in the order, or
+; the pattern's first there when the order has changed; the pattern
+; alone when it is not in the order.  With no mark, from the cursor's row.
+(def %play-from-mark!
+  (fn (_ st)
+    (def m (%get st %play-mark))
+    (def order (song-order (edit-song st)))
+    (def name (if (pair? m) (List ref 1 m) ()))
+    (def row (if (pair? m) (List ref 2 m) 0))
+    (def at (match ((null? m) ())
+                   ((if (number? (first m)) (if (< (first m) (List length order)) (str=? (List ref (first m) order) name) #f) #f) (first m))
+                   (#t ((fn (_ i) (if (< i 0) () i)) (List index-of name order)))))
+    (def said (Str8 append "Playing from the mark, row " (Str8 str row) " of " (if (null? name) "" name) "."))
+    (match ((null? m) (%play-here! st))
+           ((null? (song-pattern (edit-song st) name)) (do (%put! st %play-mark ()) (%play-here! st)))
+           ((not (null? at)) (%start! st (lit song) row () #f said at))
+           ((str=? name (%get st %pattern)) (%start! st (lit pattern) row () #f said))
+           (#t (edit-message! st (Str8 append "The mark's pattern " name " is not in the order: F11 puts it there, or edit it to play it."))))))
+
+; Shift-F10: the command line typed to render the song to a WAV file
+; beside the file edited, its name the file's with .wav.
+(def %render-key!
+  (fn (_ st)
+    (def path (%get st %path))
+    (%put! st %input (pair (lit command)
+      (Str8 append "render "
+        (if (null? path) (Str8 append (song-name (edit-song st)) ".wav")
+          ((fn (_ dot) (Str8 append (if (< dot 0) path (Str8 sub 0 dot path)) ".wav")) (%last-dot path))))))))
+
+; Where the last . of PATH's file name is, or -1 when it has none: the
+; last . or / from the end, a / ending the name.
+(def %last-dot
+  (fn (_ path)
+    (def at (List find (fn (_ i) ((fn (_ c) (if (str=? c ".") #t (str=? c "/"))) (Str8 sub i 1 path)))
+              (List reverse (List range 0 (Str8 length path)))))
+    (if (null? at) -1 (if (str=? (Str8 sub at 1 path) ".") at -1))))
 
 ; Rows A to B of the pattern edited, either way round, played over and over.
 (def %loop!
@@ -914,9 +969,16 @@
 
 ; --- the order, edited in place ----------------------------------------------
 
+; NAME-2, or the first of NAME-3, NAME-4, ... not in TAKEN.
+(def %copy-name
+  (fn (_ name taken)
+    (def try (fn (_ k) ((fn (_ n) (if (null? (List find (fn (_ t) (str=? t n)) taken)) n (try (+ k 1)))) (Str8 append name "-" (Str8 str k)))))
+    (try 2)))
+
 ; A key while O edits the order: left and right pick a place, up and
-; down change its pattern, i puts a copy after it, d drops it, [ ] move
-; it, Enter edits its pattern, Escape or O stops.
+; down change its pattern, i puts a copy after it, d drops it, N puts
+; a new pattern copied from it after it, [ ] move it, Enter edits its
+; pattern, Escape or O stops.
 (def %order-key!
   (fn (_ st key)
     (def s (edit-song st))
@@ -935,6 +997,12 @@
       ((= n 0) ())
       ((if (%is? key "d") #t (if (eq? key (lit delete)) #t (eq? key (lit backspace))))
         (put-order! (List remove at 1 order) (%max 0 (%min at (- n 2)))))
+      ((%is? key "N")
+        ((fn (_ name new)
+           (do (%change! st (song-set-order (song-set-pattern s new (song-pattern s name)) (List insert (+ at 1) new order)))
+               (%put! st %order-at (+ at 1))
+               (edit-message! st (Str8 append "Copied " name " to " new ", after it in the order."))))
+         (List ref at order) (%copy-name (List ref at order) names)))
       ((if (eq? key (lit up)) #t (eq? key (lit down)))
         ((fn (_ i) (put-order! (List update at (List ref (int% (+ i (+ (List length names) (if (eq? key (lit up)) -1 1))) (List length names)) names) order) at))
          (%max 0 (List index-of (List ref at order) names))))
@@ -1077,6 +1145,19 @@
                      (List range 0 (%min (List length clip) (- (List length chs) c))))))
                (#t (pattern-paste (pattern-insert-rows chs c (+ c (- (List length clip) 1)) r (List length (first clip))) c r clip)))))))
 
+; Alt-Y: the clipboard pasted over the cells at the cursor, as Alt-O
+; does, and the cells it covered copied in its place.
+(def %swap-block!
+  (fn (_ st)
+    (def clip (%get st %clip))
+    (def chs (%channels st))
+    (def c (%get st %chan)) (def r (%get st %row))
+    (if (null? clip) (edit-message! st "Nothing copied: Alt-B and Alt-E mark a block, Alt-C copies it.")
+      (do (%put! st %clip (pattern-block chs c (%min (- (List length chs) 1) (+ c (- (List length clip) 1)))
+                                         r (%min (- (%rows st) 1) (+ r (- (List length (first clip)) 1)))))
+          (%set-channels! st (pattern-paste chs c r clip))
+          (edit-message! st "Swapped: what was copied is pasted here, and the clipboard holds what was here.")))))
+
 ; The block's notes' gains, or its cells' first effects' numbers, slid
 ; from the first row's to the last's over the rows between: Alt-K, Alt-X.
 (def %interpolate!
@@ -1109,7 +1190,7 @@
         (pair (lit samples) "Samples   up down pick   Tab the settings   Space or the piano hear it   Alt-G I H M B L E F edit   Alt-O write   Ctrl-Z undo")
         (pair (lit instruments) "Instruments   up down pick   Enter edit   Tab its props   Space or the piano hear it   F2 the pattern")
         (pair (lit info) "Playing   up down a channel   M S mute, solo it   Enter or G edit the pattern heard   + - the next, previous place   F8 stop")
-        (pair (lit orders) "Order   up down pick   left right its pattern   Insert copy   Delete drop   [ ] move   Enter edit")
+        (pair (lit orders) "Order   up down pick   left right its pattern   Insert copy   N new copy   Delete drop   [ ] move   Enter edit")
         (pair (lit song) "Song   up down pick   left right change   Enter type it   F2 the pattern")))
 
 (def %show-page!
@@ -1165,8 +1246,8 @@
     (edit-message! st "")))
 
 ; The keys every page takes, Impulse Tracker's: the pages on F1 to F5,
-; F11 and F12 and Alt-1 to Alt-7, playing on F5 to F8, writing and
-; leaving.  Answers whether KEY was one.
+; F11 and F12 and Alt-1 to Alt-7, playing on F5 to F8, writing,
+; rendering and leaving.  Answers whether KEY was one.
 (def %global-key!
   (fn (_ st key)
     (def has-pattern (not (null? (%get st %pattern))))
@@ -1177,7 +1258,10 @@
       ((eq? key (lit shift-f8)) (do (%pause! st) #t))
       ((eq? key (lit f6)) (do (%start! st (lit pattern) 0 () #f "") #t))
       ((eq? key (lit shift-f6)) (do (%start! st (lit song) 0 () #f "") #t))
-      ((eq? key (lit f7)) (do (if has-pattern (%play-here! st) (edit-message! st "The song has no pattern to play.")) #t))
+      ((eq? key (lit ctrl-f6)) (do (if has-pattern (%play-pattern-here! st) (edit-message! st "The song has no pattern to play.")) #t))
+      ((eq? key (lit f7)) (do (if has-pattern (%play-from-mark! st) (edit-message! st "The song has no pattern to play.")) #t))
+      ((eq? key (lit ctrl-f7)) (do (if has-pattern (%play-mark-key! st) (edit-message! st "The song has no pattern to mark.")) #t))
+      ((eq? key (lit shift-f10)) (do (%render-key! st) #t))
       ((eq? key (lit f8)) (do (%stop! st) #t))
       ((if (eq? key (lit ctrl-s)) #t (eq? key (lit f10))) (do (%write! st ()) #t))
       ((eq? key (lit f9)) (do (%put! st %input (pair (lit command) "open ")) #t))
@@ -2445,7 +2529,7 @@
       ((%field-key! st key) ())
       ((%is? key "O")
         (do (%put! st %order-at (if (null? (%get st %at)) 0 (%get st %at)))
-            (edit-message! st "Order: left right pick, up down its pattern, i copy, d drop, [ ] move, Enter edit, Escape done")))
+            (edit-message! st "Order: left right pick, up down its pattern, i copy, N new copy, d drop, [ ] move, Enter edit, Escape done")))
       ((eq? key (lit interrupt)) (%quit! st #f))
       ((%is? key ":") (%put! st %input (pair (lit command) "")))
       ((%is? key "?") (%browse! st 0 0))
@@ -2507,6 +2591,7 @@
       ((eq? key (lit alt-p)) (%paste! st (lit insert)))
       ((eq? key (lit alt-o)) (%paste! st (lit over)))
       ((eq? key (lit alt-m)) (%paste! st (lit mix)))
+      ((eq? key (lit alt-y)) (%swap-block! st))
       ((eq? key (lit alt-q)) (%map-block! st (fn (_ c) (cell-transpose c 1))))
       ((eq? key (lit alt-a)) (%map-block! st (fn (_ c) (cell-transpose c -1))))
       ((eq? key (lit alt-Q)) (%map-block! st (fn (_ c) (cell-transpose c 12))))

@@ -81,8 +81,9 @@ and heard as they are typed.  The function keys go to the pages:
 
     F1 help   F2 pattern   F3 samples   F4 instruments, their props and envelopes
     F11 order list   F12 song settings and names   F9 open   F10 ctrl-s write
-    F5 play, and what plays   F6 the pattern   F7 from the row   F8 stop
-    Ctrl-F5 play   Shift-F8 pause   ctrl-q quit
+    F5 play, and what plays   F6 the pattern   F7 from the mark or row   F8 stop
+    Ctrl-F5 play   Ctrl-F6 the pattern from the row   Ctrl-F7 the mark
+    Shift-F8 pause   Shift-F10 render to WAV   ctrl-q quit
 
 A desktop may take an F-key for itself (F11 on macOS): Alt and the
 page's place in the row of pages goes there too, Alt-1 help to Alt-7
@@ -90,7 +91,8 @@ song (Alt-6 the order), `:page NAME` by its name or the start of it,
 and `(key page-order KEY)` binds another.
 
 On F11, L on a first place and L on a last loops those places of the
-order, to practise a section; L again plays the whole order.
+order, to practise a section; L again plays the whole order.  N puts
+a new pattern copied from the place's after it, named NAME-2.
 
 The pattern's other keys:
 
@@ -137,6 +139,7 @@ The blocks, on Impulse Tracker's keys:
     Alt-U           unmark
     Alt-C Alt-Z     copy, cut
     Alt-P Alt-O Alt-M                    paste pushing the rows down, over, into the holds
+    Alt-Y           swap: paste over, the cells pasted over copied
     Alt-Q Alt-A     a semitone up, down; with Shift an octave
     Alt-K Alt-X     slide the gains, the first effect, from the first row to the last
     Alt-W Alt-V Alt-J                    clear the gains, set them, take them up or down
@@ -153,6 +156,7 @@ left and right change one, and the sound is drawn beneath.
     Alt-B Alt-L     cut before the loop, after it
     Alt-E Alt-F     resize, read between frames, at the nearest
     Alt-Shift-E     resample, its pitch kept
+    Alt-Shift-D     stereo to mono: a sample is one channel already
     + -  Alt-+ Alt--                     the C-5 speed a semitone, an octave
     Alt-O  ctrl-z   write the sound to its WAV file; undo an edit of it
 
