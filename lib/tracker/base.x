@@ -12,10 +12,10 @@
   song-set-prop song-set-instrument pattern-rows pattern-cell pattern-set-cell pattern-resize pattern-insert-row
   pattern-delete-row pattern-add-channel pattern-drop-channel song-form song-text song-cell-problem
   song-effects song-set-effect song-drop-effect song-copy-instrument song-rename-instrument song-drop-instrument
-  song-instrument-uses song-rename-pattern pattern-set-instrument pattern-move-channel pattern-block pattern-paste
+  song-instrument-uses song-wave-players song-replace-wave song-rename-pattern pattern-set-instrument pattern-move-channel pattern-block pattern-paste
   pattern-map-block song-note-name cell-transpose cell-gain)
 (import tracker/file file-parse file-text file-songs file-song! file-add-song file-drop-song file-changed? file-written
-  file-waves file-wave-clash file-wave file-set-wave file-read file-write!)
+  file-waves file-wave-clash file-wave file-set-wave file-wave-beside? file-drop-wave file-swap-waves file-read file-write!)
 (import tracker/player player-open player-playing? player-mode player-start! player-stop! player-update!
   player-preview! player-pump! player-place player-over? player-queued player-tension! player-pace! player-close
   player-waves player-waves! player-wave? player-start-at! player-tension player-pace player-volume player-volume!
@@ -26,7 +26,7 @@
   config-put! config-problems config-style config-key config-lines config-backup!)
 (import tracker/help help-topics help-topic help-index help-on help-word help-key-actions help-commands)
 (import tracker/sample sample-copy sample-frame sample-amplify sample-invert sample-silence sample-fade sample-mean
-  sample-centre sample-peak sample-normalise sample-reverse sample-cut sample-resample sample-peaks
+  sample-centre sample-peak sample-normalise sample-reverse sample-crossfade sample-cut sample-resample sample-peaks
   sample-wav-header sample-write! sample-setting sample-set-setting sample-loop sample-set-loop sample-root)
 (import tracker/keys keys-read)
 (import editor/line Line)

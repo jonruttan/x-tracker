@@ -116,7 +116,13 @@
         (list () "Alt-E Alt-F" "the sound resized to N frames, read between its frames; read at the nearest")
         (list () "Alt-Shift-E Alt-Shift-F" "the sound resampled to N frames, its pitch kept")
         (list () "+ -  Alt-+ Alt--" "the C-5 speed a semitone up, down; an octave")
+        (list () "Alt-V" "the loop crossfaded, :sound crossfade N: its end faded into the frames before its start")
         (list () "Alt-O" "write the sound edited to its WAV file")
+        (list () "Alt-D" "drop the sample, its WAV file kept; refused while an instrument plays it")
+        (list () "Alt-P" "copy the sample, its sound written to NAME-2.wav beside its file")
+        (list () "Alt-Up Alt-Down" "move the sample up, down the list")
+        (list () "Alt-R" "the song's instruments that play it given another, :replace-sample NAME")
+        (list () "Alt-F9 Alt-F10" "mute the instruments that play the sample, solo them; again to undo")
         (list () "ctrl-z ctrl-y" "undo, redo an edit of the sound, in the one history")
         "A MIDI keyboard (midi on)"
         (list () "a note" "heard; on the pattern put at the cursor, the velocity its gain, its effects kept; moves by the step")
@@ -189,8 +195,9 @@
         (list "sample" ":sample NAME FILE [ROOT] [START END]" "keep the WAV file FILE as the wave NAME: heard at ROOT, looped from START to END"
               "  (sample frames); FILE named from the directory of the file edited")
         (list "sound" ":sound OP [N] [FROM TO]" "edit the sound of the sample picked on F3: reverse invert centre normalise amplify PCT silence"
-              "  fade-in fade-out cut crop cut-before cut-after resize N stretch N resample N; save, undo;"
+              "  fade-in fade-out cut crop cut-before cut-after resize N stretch N resample N crossfade N; save, undo;"
               "  :sound set KEY N sets a setting. FROM TO are frames: else the loop for silence, fades and cuts, else all")
+        (list "replace-sample" ":replace-sample NAME" "the song's instruments that play the sample picked on F3 play the sample NAME")
         "Playing"
         (list "tension" ":tension N" "the tension heard, 0-100: the tension layer in, the calm out, the tempo up")
         (list "pace" ":pace N" "the pace, 10-400 percent: the whole song slower or faster")

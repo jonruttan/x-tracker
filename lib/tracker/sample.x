@@ -253,6 +253,24 @@
     (%k-reverse (%addr s) (%addr (%scratch)) 0 (int- frames 1))
     s))
 
+; PCM with the N frames before the loop's end, END, faded into the N
+; before its start, START: the last frame looped is then the one before
+; START, and the loop's seam has no step.  N is at most START and the
+; loop's length.
+(def sample-crossfade
+  (fn (_ pcm frames start end n)
+    (def s (sample-copy pcm 0 frames))
+    (def p (str->ptr s))
+    (List for-each
+      (fn (_ k)
+        (def j (int+ (int- end n) k))
+        (def v (int/ (int+ (int* (sample-frame pcm j) (int- (int- n k) 1)) (int* (sample-frame pcm (int+ (int- start n) k)) (int+ k 1))) n))
+        (def u (if (int< v 0) (int+ v 65536) v))
+        (ptr-set! p (int* j 2) (int& u 255) 1)
+        (ptr-set! p (int+ (int* j 2) 1) (int& (int>> u 8) 255) 1))
+      (List range 0 n))
+    s))
+
 ; The FRAMES of PCM without frames FROM up to TO: (PCM FRAMES).
 (def sample-cut
   (fn (_ pcm frames from to)
@@ -362,5 +380,5 @@
 (def sample-root (fn (_ args) (List find str? (rest args))))
 
 (provide tracker/sample sample-copy sample-frame sample-amplify sample-invert sample-silence sample-fade sample-mean
-  sample-centre sample-peak sample-normalise sample-reverse sample-cut sample-resample sample-peaks
+  sample-centre sample-peak sample-normalise sample-reverse sample-crossfade sample-cut sample-resample sample-peaks
   sample-wav-header sample-write! sample-setting sample-set-setting sample-loop sample-set-loop sample-root)

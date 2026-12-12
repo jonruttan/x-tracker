@@ -399,6 +399,29 @@
   (fn (_ s name)
     (List map first (List filter (fn (_ p) (List any? (fn (_ ch) (str=? (first ch) name)) (rest p))) (song-patterns s)))))
 
+; Whether instrument prop P is a (wave NAME ...) of the wave NAME, a string.
+(def %sg-wave-prop? (fn (_ p name) (if (pair? p) (if (eq? (first p) (lit wave)) (if (pair? (rest p)) (str=? (Str8 str (List ref 1 p)) name) #f) #f) #f)))
+
+; The instruments of S that play the wave NAME, a string, in order.
+(def song-wave-players
+  (fn (_ s name)
+    (List map (fn (_ i) (Str8 str (List ref 1 (List ref 3 i))))
+      (List filter (fn (_ i) (if (str=? (List ref 4 i) "instrument") (List any? (fn (_ p) (%sg-wave-prop? p name)) (rest (rest (List ref 3 i)))) #f))
+        (%sg-of s (lit text))))))
+
+; S with each instrument that plays the wave OLD playing NEW, (wave NEW)
+; in place of its (wave OLD ...): written again from its form.
+(def song-replace-wave
+  (fn (_ s old new)
+    (%sg-make (song-name s)
+      (List map
+        (fn (_ i)
+          (if (if (eq? (first i) (lit text)) (if (str=? (List ref 4 i) "instrument") (List any? (fn (_ p) (%sg-wave-prop? p old)) (rest (rest (List ref 3 i)))) #f) #f)
+            ((fn (_ form) (list (lit text) (List ref 1 i) (%sg-form-text form) form "instrument"))
+             (List map (fn (_ p) (if (%sg-wave-prop? p old) (list (lit wave) (str->sym new)) p)) (List ref 3 i)))
+            i))
+        (song-items s)))))
+
 ; S with pattern OLD named NEW, in the order too.
 (def song-rename-pattern
   (fn (_ s old new)
@@ -678,6 +701,6 @@
   song-set-prop song-set-instrument pattern-rows pattern-cell pattern-set-cell pattern-resize pattern-insert-row
   pattern-delete-row pattern-add-channel pattern-drop-channel song-form song-text song-cell-problem
   song-effects song-set-effect song-drop-effect song-copy-instrument song-rename-instrument song-drop-instrument
-  song-instrument-uses song-rename-pattern pattern-set-instrument pattern-move-channel pattern-block pattern-paste
+  song-instrument-uses song-wave-players song-replace-wave song-rename-pattern pattern-set-instrument pattern-move-channel pattern-block pattern-paste
   pattern-map-block song-note-name cell-transpose cell-gain pattern-insert-rows pattern-delete-rows pattern-slide
   pattern-stretch)

@@ -259,6 +259,7 @@ x -l tracker -- help /v | head -1 -> cell effect  /vD,P
 | `:wave NAME [AMP ...]`         | show a wave, or make or change it        |
 | `:sample NAME FILE [ROOT] [START END]` | keep a WAV file as the wave NAME |
 | `:sound OP [N] [FROM TO]`      | edit the sound of the sample picked on F3 |
+| `:replace-sample NAME`         | its instruments play the sample NAME     |
 | `:tension N` `:pace N` `:volume N` | 0-100; 10-400 percent; 0-100         |
 | `:mute [INSTRUMENT]` `:solo [INSTRUMENT]` | mute, solo; alone, say which  |
 | `:unmute`                      | hear everything again                    |
