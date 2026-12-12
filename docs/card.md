@@ -7,7 +7,7 @@ x -l tracker -- [OPTIONS] [edit] [FILE]       # the editor; ? in it is the help
 x -l tracker -- [OPTIONS] play FILE           # play a song; q stops
 x -l tracker -- list FILE                     # the songs of a file
 x -l tracker -- render FILE -o OUT.wav        # a song played once, to a WAV
-x -l tracker -- import FILE -o OUT.xon        # a MIDI or SID file into a song
+x -l tracker -- import FILE -o OUT.xon        # MIDI, SID or MOD into a song
 x -l tracker -- help [WORD]                   # the topics, a topic, or a word
 x -l tracker -- list data/demo.xon | sed 1q | cut -d' ' -f1 -> lantern
 x -l tracker -- render data/demo.xon -o /dev/null -> Rendered /dev/null: 0:14
@@ -289,7 +289,7 @@ x -l tracker -- help /v | head -1 -> cell effect  /vD,P
 | Here                                        | In Impulse or Schism Tracker  |
 |---------------------------------------------|-------------------------------|
 | a song is text, `(song ...)` forms in `.xon` | a module file: `.it` `.mod`  |
-| `import` reads MIDI and SID files only      | modules are loaded            |
+| `import` reads MIDI, SID and 4-channel MOD  | modules are loaded            |
 | an instrument is waves and envelopes        | samples                       |
 | an effect is `/`, a letter, numbers: `/v20,4` | a letter, two hex digits   |
 

@@ -97,7 +97,7 @@ a tune's 6502 code.
              (guard (e (e msg)) (import-song (Bytes of-list (list 80 75 3 4 0 0)) "x" 4 0 1 ()))))
 ```
 ---
-    ("x-tracker: not a MIDI file" "x-tracker: a MIDI file of format 2 is not imported; 0 and 1 are" "x-tracker: the MIDI file has no notes" "x-tracker: not a file import reads: a MIDI file (.mid) or a SID file (.sid)")
+    ("x-tracker: not a MIDI file" "x-tracker: a MIDI file of format 2 is not imported; 0 and 1 are" "x-tracker: the MIDI file has no notes" "x-tracker: not a file import reads: a MIDI file (.mid), a SID file (.sid) or a module (.mod)")
 
 ## SID
 
@@ -328,6 +328,51 @@ again, then a second note.
 ```
 ---
     ((6 62 ()) () 6)
+
+## MOD
+
+The module (spec-mod) has two samples: 1 of 4 words at volume 64, its
+repeat one word, and 2 of 8 words at volume 32 and finetune 1, its
+repeat words 2 to 6.  Place 0 plays pattern 0: C-2 (period 428) of
+sample 1 with F03 on channel 1; C-3 (214) of sample 2 with C30 (48) on
+channel 2; C#2 (404) of sample 2 with the arpeggio 037 on channel 1;
+D10 on channel 3 in row 4.  Place 1 plays pattern 1 from row 10: C-2 of
+sample 1 with EE2 on channel 4, then B00, back to place 0's row 0.
+
+### a module's periods are notes, its volumes gains, its effects the cells', each sample an instrument a channel and a WAV file
+
+```tracker
+(def dir (Str8 append ((fn (_ d) (if (null? d) "/tmp" d)) (Sys getenv "TMPDIR")) "/x-tracker-spec-mod"))
+(unless (File exists? dir) (File mkdir dir))
+(def mod (spec-mod (list (list 4 0 64 0 1) (list 8 1 32 2 4)) (list 0 1)
+  (list (list (list 0 0 428 1 15 3) (list 1 1 214 2 12 48) (list 2 0 404 2 0 55) (list 4 2 0 0 13 16))
+        (list (list 10 3 428 1 14 226) (list 11 0 0 0 11 0)))
+  (list 0 0 64 127 192 128 0 0 0 0 16 32 48 64 80 96 112 96 80 64 48 32 16 0)))
+(def made (mod-song mod "t" dir))
+(def s (first made))
+(write (list (song-patterns s) (song-instrument-text s "s02-1") (song-prop s "ticks" 0) (List ref 1 made)
+             ((fn (_ d) (list (first d) (List ref 1 d))) (player-wav (Str8 append dir "/t-02.wav")))))
+```
+---
+    ((("p1" ("s01-1" "C4/k3" "." "./c0" "." ".") ("s02-2" "." "C5:75" "." "." ".") ("s02-1" "." "." "C#4:50/a3,7" "./a0" ".")) ("p2" ("s01-1" "./h2" ".") ("s02-2" "C5:75" ".") ("s02-1" "C#4:50" ".") ("s01-4" "C4" "."))) "(instrument s02-1 (wave t-02) (detune 13) (release 0) (gain 25))" 6 (("t-01" (('sample "t-01.wav"))) ("t-02" (('sample "t-02.wav" 4 12)))) (8287 16))
+
+### import writes a module's samples beside the song file and their waves into it; what is no module of four channels is refused
+
+```tracker
+(def dir (Str8 append ((fn (_ d) (if (null? d) "/tmp" d)) (Sys getenv "TMPDIR")) "/x-tracker-spec-mod"))
+(unless (File exists? dir) (File mkdir dir))
+(def path (spec-write-bytes! (Str8 append dir "/a tune.mod")
+            (spec-mod (list (list 4 0 64 0 1)) (list 0) (list (list (list 0 0 428 1 0 0))) (list 0 0 64 127 192 128 0 0))))
+(def out (Str8 append dir "/mod.xon"))
+(when (File exists? out) (File unlink out))
+(import-file! path out () 4 0 () ())
+(write (list (List map (fn (_ w) (List ref 1 w)) (file-waves (file-read out)))
+             (File exists? (Str8 append dir "/a-tune-01.wav"))
+             (guard (e (e msg)) (mod-song (spec-sid "PSID" 0x1000 0x1000 0x1000 (list 0x60)) "x" dir))
+             (guard (e (e msg)) (import-song (import-bytes path) "x" 4 0 1 ()))))
+```
+---
+    (('a-tune-01) #t "x-tracker: not a module of four channels (M.K., M!K!, FLT4 or 4CHN)" "x-tracker: a module's samples are written beside a song file: import FILE -o OUT.xon")
 
 ## the command line
 
