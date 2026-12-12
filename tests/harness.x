@@ -114,3 +114,30 @@
         (list 0 2 0 124) (u16 load) (u16 init) (u16 play) (list 0 1 0 1 0 0 0 0)
         (List repeat 96 0) (list 0 0 0 0 0 0)
         code))))
+
+; A four-channel module's bytes, (BUF 0 LEN): SAMPLES the first headers,
+; (WORDS FINETUNE VOLUME REPEAT REPEAT-WORDS) each, the rest empty;
+; PLACES the patterns played; PATTERNS each its notes, (ROW CHANNEL
+; PERIOD SAMPLE EFFECT PARAMETER) each, the rest empty; DATA the samples'
+; bytes.
+(def spec-mod
+  (fn (_ samples places patterns data)
+    (def u16 (fn (_ n) (list (int/ n 256) (int% n 256))))
+    (def header
+      (fn (_ s)
+        (List append (List repeat 22 0) (u16 (first s))
+          (list (if (< (List ref 1 s) 0) (+ 16 (List ref 1 s)) (List ref 1 s)) (List ref 2 s)) (u16 (List ref 3 s)) (u16 (List ref 4 s)))))
+    (def note
+      (fn (_ n)
+        (def s (List ref 3 n))
+        (list (+ (* 16 (int/ s 16)) (int/ (List ref 2 n) 256)) (int% (List ref 2 n) 256) (+ (* 16 (int% s 16)) (List ref 4 n)) (List ref 5 n))))
+    (def pattern
+      (fn (_ notes)
+        (List flat-map
+          (fn (_ i) ((fn (_ n) (if (null? n) (list 0 0 0 0) (note n))) (List find (fn (_ n) (= (+ (* 4 (first n)) (List ref 1 n)) i)) notes)))
+          (List range 0 256))))
+    (Bytes of-list
+      (List append (List repeat 20 0)
+        (List flat-map header (List append samples (List map (fn (_ k) (list 0 0 0 0 1)) (List range (List length samples) 31))))
+        (list (List length places) 127) places (List repeat (- 128 (List length places)) 0) (list 77 46 75 46)
+        (List flat-map pattern patterns) data))))

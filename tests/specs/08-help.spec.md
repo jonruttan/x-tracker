@@ -164,9 +164,10 @@ cli: the command line's words and options
   x -l tracker -- list FILE                 each song of FILE: how long it lasts, its patterns and its order
   x -l tracker -- render FILE -o OUT.wav    a song played once, to a WAV file
                                             -s NAME the song (the file's first), -w SONGS.xon waves to read
-  x -l tracker -- import FILE -o OUT.xon    a MIDI (.mid) or SID (.sid) file read into a song, added to OUT.xon
+  x -l tracker -- import FILE -o OUT.xon    a MIDI (.mid), SID (.sid) or MOD (.mod) file read into a song, added to OUT.xon
                                             -s NAME the song's name (the file's); MIDI: -r N rows a beat (4);
-                                            SID: -u N the tune (its first), -t SECS how long it is played (HVSC's length, or 60)
+                                            SID: -u N the tune (its first), -t SECS how long it is played (HVSC's length, or 60);
+                                            MOD: its samples written beside OUT.xon, NAME-NN.wav
   x -l tracker -- help [WORD]               this help: the topics, a topic, or every entry named WORD
 word  x -l tracker -- render FILE -o OUT.wav
   a song played once, to a WAV file

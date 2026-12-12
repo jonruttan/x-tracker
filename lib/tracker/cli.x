@@ -11,7 +11,7 @@
 ;   x -l tracker -- list FILE                 the songs of a file
 ;   x -l tracker -- render FILE -o OUT.wav    a song played once, to a WAV file
 ;   x -l tracker -- help [WORD]               the help, or the help on WORD
-;   x -l tracker -- import FILE -o OUT.xon    a MIDI or SID file read into a song
+;   x -l tracker -- import FILE -o OUT.xon    a MIDI, SID or MOD file read into a song
 ;
 ; The options are one declaration to the platform's Opts, which parses
 ; them and prints the help.  A file is any .xon file of (song ...) forms
@@ -41,7 +41,7 @@
 
 (def tracker-options
   (Opts declare "x -l tracker --" "[OPTIONS] [edit] [FILE] | play FILE | list FILE | render FILE -o OUT.wav | import FILE -o OUT.xon | help [WORD]"
-    "A music tracker: songs of patterns and instruments, edited on the terminal and heard through SDL.\nWith no word, or edit, the editor (? in it lists the keys); play plays a song, list lists a file's songs,\nrender writes a song played once to a WAV file, import reads a MIDI or SID file into a song.\nSettings are read from $X_TRACKER_CONFIG, else ~/.config/x/tracker.xon; :set in the editor lists them."
+    "A music tracker: songs of patterns and instruments, edited on the terminal and heard through SDL.\nWith no word, or edit, the editor (? in it lists the keys); play plays a song, list lists a file's songs,\nrender writes a song played once to a WAV file, import reads a MIDI, SID or MOD file into a song.\nSettings are read from $X_TRACKER_CONFIG, else ~/.config/x/tracker.xon; :set in the editor lists them."
     (list (Opts arg "-s" "--song" "NAME" "The song to edit or play (the file's first); the name import gives")
           (Opts arg "-w" "--waves" "SONGS.xon" "Read the (wave ...) forms of SONGS.xon too; again for another")
           (Opts flag "-l" "--loop" "Play the song over and over, until q")

@@ -302,6 +302,20 @@ above the file, as for one in HVSC's `C64Music`, or under
 instead, and a tune HVSC has no length for plays 60 seconds.  The import
 says on stderr how far it has played and how far each voice is.
 
+A module (`.mod`, ProTracker's four channels: M.K., M!K!, FLT4 or
+4CHN) is played through its order, its jumps, breaks and pattern delays
+followed, each place a pattern of the rows played there; a note held
+over a place's end, which the tracker ends and a module plays on, is
+struck again at the next.  Each sample is a WAV file written beside the song
+file, `NAME-NN.wav`, at the rate that sounds C-2, which is C4 here, and
+its repeat is its loop; the song file gets a `(wave NAME (sample FILE
+...))` for each.  A channel is an instrument for each sample it plays,
+its finetune a detune, a note of another sample cutting the one before.
+A note's volume is its gain, the ticks a row (F under 32) are `/k`,
+the tempo (F from 32) `/m` at 2 x TEMPO / 5 ticks a second, a pattern
+delay `/h` and an arpeggio `/a`.  Slides, portamento, vibrato, volume
+slides and a volume set without a note are not read yet.
+
     HVSC_BASE=~/C64Music x -l tracker -- import tune.sid -o songs.xon
 
 Both cut the song into patterns, each written once and named again in

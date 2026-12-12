@@ -7,19 +7,22 @@
 ; @license MIT No Attribution (MIT-0)
 ;
 ; A file is known by its first bytes, not its name: "MThd" is a Standard
-; MIDI File (tracker/midi), "PSID" or "RSID" a C64 SID tune (tracker/sid).
-; The song it makes is added to a song file, after its songs, as :w
-; writes one; a file with a song of that name already is refused, so an
-; import never takes a song's place.
+; MIDI File (tracker/midi), "PSID" or "RSID" a C64 SID tune (tracker/sid),
+; and "M.K." at byte 1080 a module (tracker/mod).  The song it makes is
+; added to a song file, after its songs, as :w writes one; a file with a
+; song of that name already is refused, so an import never takes a
+; song's place.  A module's samples are written beside the song file,
+; and their (wave NAME (sample FILE ...)) forms added to it.
 
 (module tracker/import)
 
 (import x/sys/file)
 (import x/core/doors int/ int% str-byte-ref char->int str-make)
 (import tracker/song song-name)
-(import tracker/file file-read file-songs file-add-song file-write!)
+(import tracker/file file-read file-songs file-add-song file-write! file-set-wave file-dir)
 (import tracker/midi midi-song)
 (import tracker/sid sid-song)
+(import tracker/mod mod-module? mod-song)
 
 (def %im-fail (fn (_ what) (Err raise (lit value) (Str8 append "x-tracker: " what) ())))
 
@@ -44,7 +47,8 @@
   (fn (_ region name rows tune seconds say)
     (match ((%im-starts? region "MThd") (midi-song region name rows))
            ((if (%im-starts? region "PSID") #t (%im-starts? region "RSID")) (sid-song region name tune seconds say))
-           (#t (%im-fail "not a file import reads: a MIDI file (.mid) or a SID file (.sid)")))))
+           ((mod-module? region) (%im-fail "a module's samples are written beside a song file: import FILE -o OUT.xon"))
+           (#t (%im-fail "not a file import reads: a MIDI file (.mid), a SID file (.sid) or a module (.mod)")))))
 
 ; --- a SID tune's length -------------------------------------------------------
 ;
@@ -135,8 +139,9 @@
 ; The file at PATH imported into the song file OUT as the song NAME (the
 ; file's name when nil), ROWS, TUNE and SAY as import-song takes them,
 ; a SID tune played for SECONDS or, when nil, the length HVSC gives it
-; (60 where it gives none): answers the song.  Raises a label 'value
-; when OUT has a song NAME already.
+; (60 where it gives none), a module's samples written beside OUT:
+; answers the song.  Raises a label 'value when OUT has a song NAME
+; already.
 (def import-file!
   (fn (_ path out name rows tune seconds say)
     (def nm (if (null? name) (import-name path) name))
@@ -152,8 +157,9 @@
         (say (if (null? known)
                "no length for the tune in HVSC's Songlengths.md5 (looked above the file and in $HVSC_BASE): playing 60 s; -t sets it"
                (Str8 append "HVSC gives the tune " (Str8 str (int/ known 60)) ":" (if (< (int% known 60) 10) "0" "") (Str8 str (int% known 60)))))))
-    (def song (import-song region nm rows tune secs say))
-    (file-write! (file-add-song doc song) out)
-    song))
+    (def made (if (mod-module? region) (mod-song region nm (file-dir out)) (list (import-song region nm rows tune secs say) ())))
+    (def waved (List fold (fn (_ d w) (file-set-wave d (first w) (List ref 1 w))) doc (List ref 1 made)))
+    (file-write! (file-add-song waved (first made)) out)
+    (first made)))
 
 (provide tracker/import import-bytes import-song import-name import-sid-seconds import-file!)
