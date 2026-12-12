@@ -198,6 +198,35 @@
         (List append (List take first-song doc) (list piece (list (lit gap) "\n\n")) (List drop first-song doc)))
       (#t (List append doc (list piece (list (lit gap) "\n")))))))
 
+; The place in DOC of the (wave NAME ...) form beside the songs, or nil.
+(def %fl-wave-at
+  (fn (_ doc name)
+    (List find-index (fn (_ p) (if (%fl-wave? p) (str=? (symbol->str (List ref 1 (first (Xon parse (List ref 1 p))))) name) #f)) doc)))
+
+; Whether the wave NAME is made by a form beside the songs, which
+; file-drop-wave and file-swap-waves move.
+(def file-wave-beside? (fn (_ doc name) (not (null? (%fl-wave-at doc name)))))
+
+; DOC without the form beside the songs that makes the wave NAME, and the
+; gap after it, or else the gap before it.
+(def file-drop-wave
+  (fn (_ doc name)
+    (def at (%fl-wave-at doc name))
+    (def gap? (fn (_ i) (if (< -1 i) (if (< i (List length doc)) (eq? (first (List ref i doc)) (lit gap)) #f) #f)))
+    (match ((null? at) doc)
+           ((gap? (+ at 1)) (List append (List take at doc) (List drop (+ at 2) doc)))
+           ((gap? (- at 1)) (List append (List take (- at 1) doc) (List drop (+ at 1) doc)))
+           (#t (List append (List take at doc) (List drop (+ at 1) doc))))))
+
+; DOC with the forms beside the songs that make the waves A and B in each
+; other's places.
+(def file-swap-waves
+  (fn (_ doc a b)
+    (def i (%fl-wave-at doc a))
+    (def j (%fl-wave-at doc b))
+    (if (if (null? i) #t (null? j)) doc
+      (List update i (List ref j doc) (List update j (List ref i doc) doc)))))
+
 ; The document in the file at PATH, read whole as an editor does; an
 ; empty one when there is no file.
 (def file-read
@@ -211,4 +240,4 @@
     (file-written doc)))
 
 (provide tracker/file file-form-text file-parse file-text file-songs file-song! file-add-song file-drop-song file-changed? file-written
-  file-waves file-wave-clash file-wave file-set-wave file-read file-write! file-sample? file-sample-at file-dir)
+  file-waves file-wave-clash file-wave file-set-wave file-wave-beside? file-drop-wave file-swap-waves file-read file-write! file-sample? file-sample-at file-dir)

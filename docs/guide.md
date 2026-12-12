@@ -530,7 +530,18 @@ The sound is edited on Schism Tracker's keys:
     Alt-Shift-E  Alt-Shift-F  resample: resized, its pitch kept
     Alt-Shift-D  stereo to mono: a sample is one channel already
     + -    the C-5 speed a semitone              Alt-+ Alt--  an octave
+    Alt-V  the loop crossfaded: its end faded into the frames before it
     Alt-O  write it to its WAV file               ctrl-z  undo an edit
+
+The list is edited on Schism Tracker's keys too:
+
+    Alt-D  drop the sample; its WAV file is kept, and an instrument
+           that plays it keeps it from being dropped
+    Alt-P  copy it: its sound written to NAME-2.wav beside its file
+    Alt-Up Alt-Down  move it up, down the list
+    Alt-R  `:replace-sample NAME`: the song's instruments that play it
+           play NAME instead
+    Alt-F9 Alt-F10  mute, solo the instruments that play it
 
 `:sound OP [N] [FROM TO]` does those and the edits with no key:
 `silence`, `fade-in`, `fade-out`, `cut` and `crop` over the frames

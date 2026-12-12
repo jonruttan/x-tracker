@@ -157,3 +157,58 @@ written back to its WAV file.
 ```
 ---
     (" Sample list                                Settings of kick" "" "  kick           d.wav                      Default volume  64" "                                            Global volume   64" "                                            Default pan     off" "                                            C-5 speed       8000 Hz" "                                            Loop start      100" "                                            Loop end        1900" "                                            Sustain start   10" "                                            Sustain end     20" "                                            Vibrato speed   0" "                                            Vibrato depth   0" "                                            Vibrato rate    0" "                                            Vibrato wave    sine" "" " Sound   2000 frames, 0.25 s at C-5   Alt-O writes it to d.wav" "              ||||||||||||||" "       ||||||||            |||||||" " |||||||                         ||||||||" "                                        |||||||" "                                              ||||||||            |||||||||||||" "                                                     ||||||||||||||" "" " }  [                                                                      ]" " Sustain loops and vibrato are kept, and not heard: the mixer has neither." "")
+
+## the list
+
+### a crossfade fades the loop's last frames into those before its start
+
+```tracker
+(def pcm (first (Bytes of-hex "00006400c800d4fee803e803e803e803")))
+(write (List map (fn (_ i) (sample-frame (sample-crossfade pcm 8 4 8 2) i)) (List range 0 8)))
+```
+---
+    (0 100 200 -300 1000 1000 600 -300)
+
+### Alt-D drops a sample no instrument plays, Alt-P copies one to its own file, Alt-R gives its instruments another, Alt-V types a crossfade
+
+```tracker
+(def dir (Str8 append ((fn (_ d) (if (null? d) "/tmp" d)) (Sys getenv "TMPDIR")) "/x-tracker-spec-list"))
+(unless (File exists? dir) (File mkdir dir))
+(sample-write! (first (Bytes of-hex "0010ff7f0080fe00")) 4 8000 (Str8 append dir "/e.wav"))
+(sample-write! (first (Bytes of-hex "00100020")) 2 8000 (Str8 append dir "/f.wav"))
+(when (File exists? (Str8 append dir "/e-2.wav")) (File unlink (Str8 append dir "/e-2.wav")))
+(def st (edit-make (file-parse "(wave e (sample \"e.wav\" 1 3))\n(wave f (sample \"f.wav\"))\n(song \"t\" (instrument a (wave e)) (pattern p (a \"C4\")) (order p))") (Str8 append dir "/t.xon") ()))
+(def names (fn (_) (List map (fn (_ w) (symbol->str (List ref 1 w))) (file-waves (edit-doc st)))))
+(spec-keys! st (list 'f3 'alt-d))
+(def refused (edit-message st))
+(spec-keys! st (list 'alt-p))
+(def copied (list (edit-message st) (names) (File exists? (Str8 append dir "/e-2.wav")) (List ref 2 (file-wave (edit-doc st) "e-2"))))
+(spec-keys! st (list 'alt-r "f" 'enter))
+(def replaced (list (edit-message st) (song-instrument-text (edit-song st) "a")))
+(spec-keys! st (list 'alt-d))
+(def dropped (list (edit-message st) (names)))
+(spec-keys! st (list 'alt-down))
+(def moved (names))
+(spec-keys! st (list 'alt-v))
+(def no-loop (edit-message st))
+(spec-keys! st (list 'up 'alt-v))
+(write (list refused copied replaced dropped moved no-loop (Vector ref 12 st)))
+```
+---
+    ("e is played by a: Alt-R gives them another sample first." ("Copied e to e-2, written to e-2.wav." ("e" "f" "e-2") #t ('sample "e-2.wav" 1 3)) ("In place of e, f is played by a." "(instrument a (wave f))") ("Dropped the sample e; its file e.wav is kept." ("f" "e-2")) ("e-2" "f") "The sample has no loop: Tab to Loop start, then Space." ('command . "sound crossfade 1"))
+
+### Alt-F9 and Alt-F10 on F3 mute and solo the instruments that play the sample
+
+```tracker
+(def pl (player-open (spec-front) ()))
+(def st (edit-make (file-parse "(wave e (sample \"e.wav\"))\n(song \"t\" (instrument a (wave e)) (instrument b (wave e)) (instrument c (wave sine)) (pattern p (a \"C4\")) (order p))") () pl))
+(def hushed (fn (_ solo) (List map (fn (_ i) (if solo (player-soloed? pl 'instrument i) (player-muted? pl 'instrument i))) (list "a" "b" "c"))))
+(spec-keys! st (list 'f3 'alt-f9))
+(def muted (list (edit-message st) (hushed #f) (player-muted? pl 'channel 0)))
+(spec-keys! st (list 'alt-f9 'alt-f10))
+(def soloed (list (edit-message st) (hushed #f) (hushed #t)))
+(player-stop! pl)
+(write (list muted soloed))
+```
+---
+    (("Sample e muted: a, b." (#t #t #f) #f) ("Sample e soloed: a, b." (#f #f #f) (#t #t #f)))
