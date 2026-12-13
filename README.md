@@ -209,7 +209,9 @@ text is:
     :waves keep                       copy the waves borrowed from -w files
                                       into this file
     :wave NAME [AMP ...]              show a wave, or make or change it
-    :sample NAME FILE [ROOT] [START END]  keep a WAV file as the wave NAME
+    :sample NAME FILE [ROOT] [START END]  keep a sound file (WAV, AIFF,
+                                      FLAC, Ogg Vorbis or MP3) as the wave
+                                      NAME
     :sound OP [N] [FROM TO]           edit the sound of the sample picked
                                       on F3: reverse invert centre amplify
                                       normalise silence fade-in fade-out cut

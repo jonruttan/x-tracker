@@ -11,6 +11,10 @@
 ; typed before (x-lib-editor#3).
 (requires-bundle "editor" "v0.3.0" "jonruttan/x-lib-editor")
 
+; v0.1.0: audio/sound, a sample read from WAV, AIFF, FLAC, Ogg Vorbis or
+; MP3 by its first bytes (x-lib-audio#5).
+(requires-bundle "audio" "v0.1.0" "jonruttan/x-lib-audio")
+
 ; v0.60.0: the bundle shape (x-lang#1420), lib/tracker/ and the entry
 ; tracker/run; (Bundle root "tracker") in place of %lang-root (x-lang#1421);
 ; a program's definitions shadow the library's (x-lang#1406); and

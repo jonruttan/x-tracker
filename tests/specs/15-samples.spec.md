@@ -3,7 +3,7 @@
 
 tracker/sample's edits of a sound, and F3 as Schism Tracker's sample
 list has it: a sample's settings, its sound edited on the Alt keys and
-written back to its WAV file.
+written back as a WAV file.
 
 ## the sound
 
@@ -96,11 +96,45 @@ written back to its WAV file.
 (spec-keys! st (list ":q" 'enter))
 (def warned (edit-message st))
 (spec-keys! st (list 'alt-o))
-(def d (Wav decode (File read-all path) 0 (Assoc get (lit size) (File stat path))))
+(def d (player-wav path))
 (write (list a b c warned (Str8 starts? "Written: " (edit-message st)) (player-edited) (List ref 1 d)))
 ```
 ---
     ((254 -32768 32767 4096) (254 -32768 32767 4096) ((-32768 32767 4096) ('sample "e.wav" 0 2)) "The song has changed: :w writes it, :q! leaves without." #t () 3)
+
+### a FLAC sample is read, and Alt-O writes a WAV file beside it that the sample then names
+
+The four frames written as a FLAC stream (lossless) read back as they
+were; Alt-G reverses them, and Alt-O writes f.wav beside f.flac, which
+is left a FLAC stream.  The sample's form names f.wav, its loop kept.
+Where the WAV file is there already, as h.wav is beside h.flac, Alt-O
+writes nothing and says so.
+
+```tracker
+(import audio/flac)
+(def dir (Str8 append ((fn (_ d) (if (null? d) "/tmp" d)) (Sys getenv "TMPDIR")) "/x-tracker-spec-flac"))
+(unless (File exists? dir) (File mkdir dir))
+(def at (fn (_ name) (Str8 append dir "/" name)))
+(List for-each (fn (_ n) (when (File exists? (at n)) (File unlink (at n)))) (list "f.wav" "h.wav"))
+(def put (fn (_ name r) ((fn (_ fd) (File write fd (first r) (List ref 2 r)) (File close fd)) (File open (at name) (list 'wronly 'creat 'trunc) 420))))
+(def pcm (first (Bytes of-hex "0010ff7f0080fe00")))
+(put "f.flac" (Flac encode 8000 4 pcm () ()))
+(put "h.flac" (Flac encode 8000 4 pcm () ()))
+(sample-write! pcm 4 8000 (at "h.wav"))
+(def frames (fn (_ d) (List map (fn (_ i) (sample-frame (List ref 2 d) i)) (List range 0 (List ref 1 d)))))
+(def head (fn (_ name) (Str8 sub 0 4 (File read-all (at name)))))
+(def read (frames (player-wav (at "f.flac"))))
+(def st (edit-make (file-parse "(wave f (sample \"f.flac\" 1 3))\n(song \"t\" (instrument a (wave f)) (pattern p (a \"C4\")) (order p))") (at "t.xon") ()))
+(spec-keys! st (list 'f3 'alt-g 'alt-o))
+(def said (edit-message st))
+(def form (List ref 2 (first (file-waves (edit-doc st)))))
+(def st2 (edit-make (file-parse "(wave h (sample \"h.flac\"))\n(song \"t\" (instrument a (wave h)) (pattern p (a \"C4\")) (order p))") (at "t.xon") ()))
+(spec-keys! st2 (list 'f3 'alt-g 'alt-o))
+(write (list read (str=? said (Str8 append "Written: " (at "f.wav") ", 4 frames, in place of " (at "f.flac") ".")) form (frames (player-wav (at "f.wav"))) (head "f.flac") (head "f.wav")
+             (Str8 ends? "is there already: Alt-P writes the sound to a file of its own." (edit-message st2))))
+```
+---
+    ((4096 32767 -32768 254) #t ('sample "f.wav" 1 3) (254 -32768 32767 4096) "fLaC" "RIFF" #t)
 
 ### a sound's edits and the song's are one history: ctrl-z and U undo either, ctrl-y and R redo
 
