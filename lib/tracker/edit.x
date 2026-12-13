@@ -27,6 +27,7 @@
 
 (import x/type/vector)
 (import x/codec/xon)
+(import audio/sound)
 (import x/tui/screen)
 (import x/core/doors int/ int% int+ int- int< int= str-byte-len str-byte-ref str-byte-sub str->sym)
 (import tracker/song song-new song-name song-rename song-patterns song-pattern song-order song-prop song-rate-text
@@ -357,8 +358,12 @@
     (def path (%get st %path))
     (%put! st %input (pair (lit command)
       (Str8 append "render "
-        (if (null? path) (Str8 append (song-name (edit-song st)) ".wav")
-          ((fn (_ dot) (Str8 append (if (< dot 0) path (Str8 sub 0 dot path)) ".wav")) (%last-dot path))))))))
+        (if (null? path) (Str8 append (song-name (edit-song st)) ".wav") (%with-wav path)))))))
+
+; PATH with .wav in place of its file name's extension, or after a name
+; with none.
+(def %with-wav
+  (fn (_ path) ((fn (_ dot) (Str8 append (if (< dot 0) path (Str8 sub 0 dot path)) ".wav")) (%last-dot path))))
 
 ; Where the last . of PATH's file name is, or -1 when it has none: the
 ; last . or / from the end, a / ending the name.
@@ -1708,7 +1713,7 @@
 ; picked beside them, and its sound drawn beneath.  Tab walks the
 ; settings; the Alt keys edit the sound, as Schism's do, and :sound does
 ; what has no key.  An edited sound is heard at once and kept until
-; Alt-O writes it to its file.
+; Alt-O writes it to its file, or to a WAV file beside one of another kind.
 
 ; The file's waves that are samples, (wave NAME (sample FILE ...)).
 (def %samples (fn (_ st) (List filter file-sample? (file-waves (%get st %doc)))))
@@ -1965,20 +1970,40 @@
 ; The edits that cover the loop when no frames are given.
 (def %loop-edits (list "silence" "fade-in" "fade-out" "cut" "crop" "cut-before" "cut-after" "crossfade"))
 
-; Sample W's sound written to its file, a WAV file of one channel at its
-; C-5 speed.
+; Sample W's sound written as a WAV file of one channel at its C-5 speed:
+; to its own file when that is a WAV file (or cannot be read), and else
+; to one beside it, its name with .wav, which the sample then names; a
+; file there already is left as it is, and nothing is written.
 (def %sound-save!
   (fn (_ st w)
     (def args (%sample-args st w))
     (def d (%sound st w))
-    (if (null? d) (edit-message! st (Str8 append "The file " (first args) " cannot be read."))
-      (%try! st "the file cannot be written"
-        (fn (_)
-          (sample-write! (List ref 2 d) (List ref 1 d) (%field-value args d (lit speed)) (first args))
-          (%put! st %sample-cache ())
-          (player-pcm! (List ref 1 w) args ())
-          (edit-message! st (Str8 append "Written: " (first args) ", " (Str8 str (List ref 1 d)) " frames."))
-          ())))))
+    (def kind (%file-kind (first args)))
+    (def own? (if (null? kind) #t (eq? kind (lit wav))))
+    (def to (if own? (first args) (%with-wav (first args))))
+    (match
+      ((null? d) (edit-message! st (Str8 append "The file " (first args) " cannot be read.")))
+      ((if own? #f (File exists? to))
+        (edit-message! st (Str8 append to " is there already: Alt-P writes the sound to a file of its own.")))
+      (#t
+        (%try! st "the file cannot be written"
+          (fn (_)
+            (sample-write! (List ref 2 d) (List ref 1 d) (%field-value args d (lit speed)) to)
+            (unless own?
+              (%doc-change! st (file-set-wave (%get st %doc) (%wave-name w)
+                (list (pair (lit sample) (pair (%with-wav (List ref 1 (List ref 2 w))) (rest (rest (List ref 2 w))))))))
+              (%put! st %sample-peaks ()))
+            (%put! st %sample-cache ())
+            (player-pcm! (List ref 1 w) (pair to (rest args)) ())
+            (edit-message! st
+              (Str8 append "Written: " to ", " (Str8 str (List ref 1 d)) " frames"
+                (if own? "." (Str8 append ", in place of " (first args) "."))))
+            ()))))))
+
+; Which decoder reads the file at PATH, as (Sound kind) answers: wav,
+; aiff, flac, vorbis or mp3; nil when it cannot be read.
+(def %file-kind
+  (fn (_ path) (guard (e ()) (Sound kind (File read-all path) 0 (Assoc get (lit size) (File stat path))))))
 
 ; --- the sample list's own keys -------------------------------------------------
 

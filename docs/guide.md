@@ -421,9 +421,10 @@ the order, and the settings file binds other keys to them,
 `(key page-order "o")`.
 
 - F1 the help, F2 the pattern.
-- F3 the samples: the WAV files the file keeps as waves, the settings
-  of the one picked beside them, and its sound drawn beneath, its loop
-  between `[` and `]`.  `:sample NAME FILE.wav [ROOT] [START END]`
+- F3 the samples: the sound files the file keeps as waves (WAV, AIFF,
+  FLAC, Ogg Vorbis or MP3), the settings of the one picked beside them,
+  and its sound drawn beneath, its loop between `[` and `]`.
+  `:sample NAME FILE [ROOT] [START END]`
   reads one, from the directory of the file edited, as the wave NAME;
   an instrument plays it with `(wave NAME)`.  ROOT is the note it
   sounds at as recorded, START and END the frames it loops between.

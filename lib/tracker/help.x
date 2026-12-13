@@ -110,15 +110,15 @@
         (list () "Space" "on a pan, a loop or a sustain loop, turn it on or off; else hear the sample")
         (list () "z s x ... q 2 w ..." "hear the sample at the note, in the octave")
         (list () "Alt-G Alt-I Alt-H" "the sound reversed, upside down, centred about 0")
-        (list () "Alt-Shift-D" "stereo to mono: a sample is one channel already, a WAV's channels read as their mean")
+        (list () "Alt-Shift-D" "stereo to mono: a sample is one channel already, a file's channels read as their mean")
         (list () "Alt-M" "the sound amplified, :sound amplify PCT, the loudest it can be offered")
         (list () "Alt-B Alt-L" "the sound before the loop cut away, after it")
         (list () "Alt-E Alt-F" "the sound resized to N frames, read between its frames; read at the nearest")
         (list () "Alt-Shift-E Alt-Shift-F" "the sound resampled to N frames, its pitch kept")
         (list () "+ -  Alt-+ Alt--" "the C-5 speed a semitone up, down; an octave")
         (list () "Alt-V" "the loop crossfaded, :sound crossfade N: its end faded into the frames before its start")
-        (list () "Alt-O" "write the sound edited to its WAV file")
-        (list () "Alt-D" "drop the sample, its WAV file kept; refused while an instrument plays it")
+        (list () "Alt-O" "write the sound edited to its WAV file, or to a WAV file beside its AIFF, FLAC, Vorbis or MP3 file, NAME.wav, which the sample then names")
+        (list () "Alt-D" "drop the sample, its file kept; refused while an instrument plays it")
         (list () "Alt-P" "copy the sample, its sound written to NAME-2.wav beside its file")
         (list () "Alt-Up Alt-Down" "move the sample up, down the list")
         (list () "Alt-R" "the song's instruments that play it given another, :replace-sample NAME")
@@ -192,7 +192,7 @@
         (list "waves" ":waves  :waves keep" "list the waves the songs name and where each comes from;"
               "  keep copies the ones borrowed from -w files into this file")
         (list "wave" ":wave NAME [AMP ...]" "show a wave, or make or change it: the strengths of its harmonics")
-        (list "sample" ":sample NAME FILE [ROOT] [START END]" "keep the WAV file FILE as the wave NAME: heard at ROOT, looped from START to END"
+        (list "sample" ":sample NAME FILE [ROOT] [START END]" "keep the sound file FILE (WAV, AIFF, FLAC, Ogg Vorbis or MP3) as the wave NAME: heard at ROOT, looped from START to END"
               "  (sample frames); FILE named from the directory of the file edited")
         (list "sound" ":sound OP [N] [FROM TO]" "edit the sound of the sample picked on F3: reverse invert centre normalise amplify PCT silence"
               "  fade-in fade-out cut crop cut-before cut-after resize N stretch N resample N crossfade N; save, undo;"
@@ -388,7 +388,7 @@
         "The mixer's own need no making: sine, square, triangle, saw, inverse-saw, pulse, noise, metal."
         "pulse is the saw at (width (0 50)); give it a width of its own, or sweep one."
         "-w SONGS.xon borrows the waves another song file makes; :waves keep copies the borrowed in."
-        "A sample is not a made wave: a WAV file, (wave NAME (sample FILE [ROOT] [START END] SETTING ...)),"
+        "A sample is not a made wave: a WAV, AIFF, FLAC, Ogg Vorbis or MP3 file, (wave NAME (sample FILE [ROOT] [START END] SETTING ...)),"
         "  its settings as Impulse Tracker keeps them: (volume 0-64) (global 0-64) (pan 0-64) (speed HZ, C-5)"
         "  (sustain START END) (vibrato SPEED DEPTH RATE sine|ramp|square|random).  F3 edits them."
         "  The sustain loop and the vibrato are kept, and not heard: the mixer has neither."))

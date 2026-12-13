@@ -536,7 +536,7 @@
     (def ws (%samples st))
     (Screen put screen top 1 "Sample list" (%style st (lit heading)))
     (if (null? ws)
-      (Screen put screen (+ top 2) 2 "No samples yet: Insert, or :sample NAME FILE.wav [ROOT] [START END], reads one." 0)
+      (Screen put screen (+ top 2) 2 "No samples yet: Insert, or :sample NAME FILE [ROOT] [START END], reads one." 0)
       (do (def w (%picked-sample st))
           (def args (%sample-args st w))
           (def d (%sound st w))

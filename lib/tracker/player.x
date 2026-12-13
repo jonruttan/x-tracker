@@ -65,7 +65,7 @@
 (import x/codec/struct)
 (import x/audio/mixer)
 (import x/audio/tracker)
-(import x/codec/wav)
+(import audio/sound)
 (import tracker/file file-sample?)
 (import tracker/sample sample-setting sample-loop sample-root)
 (import x/core/doors int/ int% mem-copy mem-set str->ptr int->ptr ptr->int str-make)
@@ -128,9 +128,10 @@
 ; The names of the samples edited and not yet written.
 (def player-edited (fn (_) (List map first (Vector ref 0 %pl-edited))))
 
-; The WAV file at PATH, as (Wav decode) answers it.
+; The sound file at PATH (WAV, AIFF, FLAC, Ogg Vorbis or MP3), as (Sound
+; decode) answers it: what (Wav decode) answers a WAV file.
 (def player-wav
-  (fn (_ path) (Wav decode (File read-all path) 0 (Assoc get (lit size) (File stat path)))))
+  (fn (_ path) (Sound decode (File read-all path) 0 (Assoc get (lit size) (File stat path)))))
 
 ; The sample NAME given to the mixer from ARGS, (FILE [ROOT] [START END]
 ; SETTING ...): its sound as edited, or else its file's.  (speed HZ)

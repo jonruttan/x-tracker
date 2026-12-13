@@ -161,7 +161,7 @@ x -l tracker -- help /v | head -1 -> cell effect  /vD,P
 | `noise` `metal`                | noise; a short run of it, ringing        |
 | `(wave NAME AMP ...)`          | harmonics' strengths, the fundamental first |
 | `(wave NAME (POSITION LEVEL) ...)` | the points it is drawn through       |
-| `(wave NAME (sample FILE [ROOT] [START END]))` | a WAV file, looped        |
+| `(wave NAME (sample FILE [ROOT] [START END]))` | a sound file, looped      |
 
 ## Mix
 
@@ -257,7 +257,7 @@ x -l tracker -- help /v | head -1 -> cell effect  /vD,P
 | `:effect K [(NAME N ...)]` `:effect drop K` | edit or replace one; drop it |
 | `:waves` `:waves keep`         | list the waves; copy the borrowed in     |
 | `:wave NAME [AMP ...]`         | show a wave, or make or change it        |
-| `:sample NAME FILE [ROOT] [START END]` | keep a WAV file as the wave NAME |
+| `:sample NAME FILE [ROOT] [START END]` | keep a sound file as the wave NAME |
 | `:sound OP [N] [FROM TO]`      | edit the sound of the sample picked on F3 |
 | `:replace-sample NAME`         | its instruments play the sample NAME     |
 | `:tension N` `:pace N` `:volume N` | 0-100; 10-400 percent; 0-100         |
