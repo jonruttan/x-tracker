@@ -33,16 +33,16 @@
   song-instruments song-instrument-text song-waves song-set-pattern song-set-order song-set-prop song-set-instrument
   pattern-rows pattern-cell pattern-set-cell pattern-resize pattern-insert-row pattern-delete-row
   pattern-add-channel pattern-drop-channel song-cell-problem song-effects song-set-effect song-drop-effect song-lets song-set-let song-drop-let
-  song-copy-instrument song-rename-instrument song-drop-instrument song-instrument-uses song-rename-pattern
+  song-copy-instrument song-rename-instrument song-drop-instrument song-instrument-uses song-wave-players song-replace-wave song-rename-pattern
   song-drop-pattern pattern-set-instrument pattern-move-channel pattern-block pattern-paste pattern-map-block
   cell-transpose cell-gain pattern-insert-rows pattern-delete-rows pattern-slide pattern-stretch)
-(import tracker/file file-songs file-song! file-add-song file-drop-song file-changed? file-write! file-waves file-wave-clash file-wave file-set-wave file-sample? file-sample-at file-dir file-form-text)
+(import tracker/file file-songs file-song! file-add-song file-drop-song file-changed? file-write! file-waves file-wave-clash file-wave file-set-wave file-wave-beside? file-drop-wave file-swap-waves file-sample? file-sample-at file-dir file-form-text)
 (import tracker/player player-playing? player-mode player-start! player-stop! player-update! player-preview!
   player-pump! player-place player-tension! player-pace! player-waves player-waves! player-wave? player-open player-give!
   player-start-at! player-tension player-pace player-volume player-volume! player-hears? player-mute! player-solo!
   player-muted? player-soloed? player-unmute! player-loop! player-loop player-order-loop! player-render! player-pcm player-pcm! player-edited player-wav
   player-pattern player-spectrum-on!)
-(import tracker/sample sample-copy sample-cut sample-resample sample-reverse sample-invert sample-centre sample-normalise
+(import tracker/sample sample-copy sample-crossfade sample-cut sample-resample sample-reverse sample-invert sample-centre sample-normalise
   sample-amplify sample-silence sample-fade sample-peak sample-write! sample-setting sample-set-setting sample-loop sample-set-loop)
 (import tracker/help help-index help-topic help-topics help-on)
 (import tracker/cell cell-parts cell-join cell-note?)
@@ -754,6 +754,7 @@
       ((str=? cmd "wave") (%wave-cmd! st args))
       ((str=? cmd "sample") (%sample-cmd! st args))
       ((str=? cmd "sound") (%sound-cmd! st args))
+      ((str=? cmd "replace-sample") (%replace-sample-cmd! st args))
       ((str=? cmd "open") (%open-cmd! st args))
       ((str=? cmd "amplify")
         (if (null? (%get st %pattern)) (edit-message! st "No pattern.")
@@ -1268,8 +1269,8 @@
       ((eq? key (lit ctrl-q)) (do (%quit! st #f) #t))
       ((eq? key (lit ctrl-z)) (do (%undo-step! st %undo %redo "undo") #t))
       ((eq? key (lit ctrl-y)) (do (%undo-step! st %redo %undo "redo") #t))
-      ((if has-pattern (eq? key (lit alt-f9)) #f) (do (%hush! st (lit channel) (%get st %chan) #f) #t))
-      ((if has-pattern (eq? key (lit alt-f10)) #f) (do (%hush! st (lit channel) (%get st %chan) #t) #t))
+      ((if has-pattern (if (eq? key (lit alt-f9)) (not (eq? (%get st %page) (lit samples))) #f) #f) (do (%hush! st (lit channel) (%get st %chan) #f) #t))
+      ((if has-pattern (if (eq? key (lit alt-f10)) (not (eq? (%get st %page) (lit samples))) #f) #f) (do (%hush! st (lit channel) (%get st %chan) #t) #t))
       (#t #f))))
 
 ; A key on a page other than the pattern's: Escape goes back to it; :,
@@ -1883,11 +1884,12 @@
         (pair "cut-after" (fn (_ d args from to n) (%cut-sound d args 0 to #t)))
         (pair "resize" (fn (_ d args from to n) (%resize-sound d args n #t #f)))
         (pair "stretch" (fn (_ d args from to n) (%resize-sound d args n #f #f)))
-        (pair "resample" (fn (_ d args from to n) (%resize-sound d args n #t #t)))))
+        (pair "resample" (fn (_ d args from to n) (%resize-sound d args n #t #t)))
+        (pair "crossfade" (%same-length (fn (_ pcm frames from to n) (sample-crossfade pcm frames from to (%min n (%min from (- to from)))))))))
 
 ; The edits that take a number, and the least and most it can be.
 (def %sound-numbers
-  (list (list "amplify" 0 1000) (list "resize" 1 9999999) (list "stretch" 1 9999999) (list "resample" 1 9999999)))
+  (list (list "amplify" 0 1000) (list "resize" 1 9999999) (list "stretch" 1 9999999) (list "resample" 1 9999999) (list "crossfade" 1 9999999)))
 
 ; The sound of sample W made D2 and its form ARGS2, the sound before it
 ; kept to undo to: heard at once, kept until Alt-O writes it.
@@ -1936,8 +1938,10 @@
            ())))
       ((null? edit) (edit-message! st (Str8 append "No edit " op ": :sound alone lists them.")))
       ((null? d) (edit-message! st (Str8 append "The file " (first (%sample-args st w)) " cannot be read.")))
-      ((if (List includes? op (list "cut-before" "cut-after")) (null? (%sample-loop-of (%sample-args st w) d)) #f)
+      ((if (List includes? op (list "cut-before" "cut-after" "crossfade")) (null? (%sample-loop-of (%sample-args st w) d)) #f)
         (edit-message! st "The sample has no loop: Tab to Loop start, then Space."))
+      ((if (str=? op "crossfade") (= 0 (first (%sample-loop-of (%sample-args st w) d))) #f)
+        (edit-message! st "The loop starts at the first frame: there is nothing before it to fade in."))
       ((List any? null? nums) (edit-message! st "The numbers after the edit are whole numbers."))
       ((if (null? wants) #f (if (null? nums) #t (if (< (first nums) (List ref 1 wants)) #t (< (List ref 2 wants) (first nums)))))
         (edit-message! st (Str8 append ":sound " op " N, N from " (Str8 str (List ref 1 wants)) " to " (Str8 str (List ref 2 wants)) ".")))
@@ -1959,7 +1963,7 @@
                 (#t (list 0 (List ref 1 d)))))))))
 
 ; The edits that cover the loop when no frames are given.
-(def %loop-edits (list "silence" "fade-in" "fade-out" "cut" "crop" "cut-before" "cut-after"))
+(def %loop-edits (list "silence" "fade-in" "fade-out" "cut" "crop" "cut-before" "cut-after" "crossfade"))
 
 ; Sample W's sound written to its file, a WAV file of one channel at its
 ; C-5 speed.
@@ -1975,6 +1979,100 @@
           (player-pcm! (List ref 1 w) args ())
           (edit-message! st (Str8 append "Written: " (first args) ", " (Str8 str (List ref 1 d)) " frames."))
           ())))))
+
+; --- the sample list's own keys -------------------------------------------------
+
+; The instruments of every song of the file that play the wave NAME.
+(def %wave-players-all
+  (fn (_ st name) (List flat-map (fn (_ s) (song-wave-players s name)) (file-songs (%get st %doc)))))
+
+; Alt-D: sample W's form taken out of the file, its WAV file left; refused
+; while an instrument plays it.
+(def %drop-sample!
+  (fn (_ st w)
+    (def name (%wave-name w))
+    (def players (%wave-players-all st name))
+    (match ((pair? players) (edit-message! st (Str8 append name " is played by " (Str8 join ", " players) ": Alt-R gives them another sample first.")))
+           ((not (file-wave-beside? (%get st %doc) name)) (edit-message! st (Str8 append name " is made in an instrument: F4 edits it there.")))
+           (#t (do (%doc-change! st (file-drop-wave (%get st %doc) name))
+                   (%put! st %sample-peaks ())
+                   (%put! st %sample-at (%max 0 (- (%get st %sample-at) 1)))
+                   (edit-message! st (Str8 append "Dropped the sample " name "; its file " (List ref 1 (List ref 2 w)) " is kept.")))))))
+
+; Alt-P: sample W's sound as heard written to a WAV file of its own,
+; NAME-2.wav beside W's, and kept as the sample NAME-2 with W's settings.
+(def %copy-sample!
+  (fn (_ st w)
+    (def name (%wave-name w))
+    (def args (%sample-args st w))
+    (def d (%sound st w))
+    (def own (List ref 1 (List ref 2 w)))
+    (def beside (fn (_ path n) ((fn (_ dir) (if (str=? dir ".") (Str8 append n ".wav") (Str8 append dir "/" n ".wav"))) (file-dir path))))
+    (def taken (List append (List map %wave-name (file-waves (%get st %doc)))
+                 (List filter (fn (_ n) (File exists? (beside (first args) n))) (List map (fn (_ k) (Str8 append name "-" (Str8 str k))) (List range 2 100)))))
+    (def new (%copy-name name taken))
+    (if (null? d) (edit-message! st (Str8 append "The file " (first args) " cannot be read."))
+      (%try! st "the file cannot be written"
+        (fn (_)
+          (sample-write! (List ref 2 d) (List ref 1 d) (%field-value args d (lit speed)) (beside (first args) new))
+          (%doc-change! st (file-set-wave (%get st %doc) new (list (pair (lit sample) (pair (beside own new) (rest (rest (List ref 2 w))))))))
+          (%put! st %sample-peaks ())
+          (edit-message! st (Str8 append "Copied " name " to " new ", written to " (beside own new) "."))
+          ())))))
+
+; Alt-Up, Alt-Down: sample W in the place of the one before or after it,
+; by moving the forms beside the songs.
+(def %move-sample!
+  (fn (_ st w d)
+    (def ws (%samples st))
+    (def at (List find-index (fn (_ x) (str=? (%wave-name x) (%wave-name w))) ws))
+    (def to (+ at d))
+    (match ((if (< to 0) #t (not (< to (List length ws)))) ())
+           ((not (if (file-wave-beside? (%get st %doc) (%wave-name w)) (file-wave-beside? (%get st %doc) (%wave-name (List ref to ws))) #f))
+             (edit-message! st "Only samples made beside the songs move: one made in an instrument stays with it."))
+           (#t (do (%doc-change! st (file-swap-waves (%get st %doc) (%wave-name w) (%wave-name (List ref to ws))))
+                   (%put! st %sample-at to)
+                   (%put! st %sample-peaks ()))))))
+
+; :replace-sample NAME: the instruments of the song that play the sample
+; picked play the sample NAME instead.
+(def %replace-sample-cmd!
+  (fn (_ st args)
+    (def w (%picked-sample st))
+    (def name (if (null? w) () (%wave-name w)))
+    (def players (if (null? w) () (song-wave-players (edit-song st) name)))
+    (match ((null? w) (edit-message! st "No sample: F3, then Insert reads one."))
+           ((not (= (List length args) 1)) (edit-message! st ":replace-sample NAME, another sample, for the instruments that play this one"))
+           ((null? (%sample-named st (str->sym (first args)))) (edit-message! st (Str8 append "No sample " (first args) ": F3 lists them.")))
+           ((str=? (first args) name) (edit-message! st (Str8 append "That is " name " itself.")))
+           ((null? players) (edit-message! st (Str8 append "No instrument of the song plays " name ".")))
+           (#t (do (%change! st (song-replace-wave (edit-song st) name (first args)))
+                   (edit-message! st (Str8 append "In place of " name ", " (first args) " is played by " (Str8 join ", " players) ".")))))))
+
+; Alt-F9, Alt-F10: the instruments of the song that play sample W muted
+; or soloed together; again, heard as before.
+(def %hush-sample!
+  (fn (_ st w solo)
+    (def p (%get st %player))
+    (def name (%wave-name w))
+    (def players (song-wave-players (edit-song st) name))
+    (def on? (fn (_ i) (if solo (player-soloed? p (lit instrument) i) (player-muted? p (lit instrument) i))))
+    (match ((null? p) (edit-message! st %no-sound))
+           ((null? players) (edit-message! st (Str8 append "No instrument of the song plays " name ".")))
+           (#t ((fn (_ target)
+                  (List for-each (fn (_ i) (unless (eq? (on? i) target) (if solo (player-solo! p (lit instrument) i) (player-mute! p (lit instrument) i)))) players)
+                  (edit-message! st (Str8 append "Sample " name (if target (if solo " soloed" " muted") (if solo " no longer soloed" " heard again"))
+                                      ": " (Str8 join ", " players) ".")))
+                (not (List all? on? players)))))))
+
+; Alt-V: :sound crossfade typed, over as many frames as there are before
+; the loop or half its length, whichever is fewer.
+(def %crossfade-key!
+  (fn (_ st w)
+    (def d (%sound st w))
+    (def l (if (null? d) () (%sample-loop-of (%sample-args st w) d)))
+    (if (null? l) (edit-message! st "The sample has no loop: Tab to Loop start, then Space.")
+      (%put! st %input (pair (lit command) (Str8 append "sound crossfade " (Str8 str (%min (first l) (int/ (- (List ref 1 l) (first l)) 2)))))))))
 
 ; Alt keys of the list, as Schism's: each the :sound it does, a string
 ; ending in a blank for one typed on.
@@ -1999,6 +2097,14 @@
       ((eq? key (lit complete)) (%put! st %sample-field (if (null? field) 0 (if (< field (- (List length %sample-fields) 1)) (+ field 1) ()))))
       ((eq? key (lit shift-tab)) (%put! st %sample-field (if (null? field) (- (List length %sample-fields) 1) (if (< 0 field) (- field 1) ()))))
       ((not (null? alt)) (%sound-cmd! st (list (rest alt))))
+      ((eq? key (lit alt-d)) (%drop-sample! st w))
+      ((eq? key (lit alt-p)) (%copy-sample! st w))
+      ((eq? key (lit alt-up)) (%move-sample! st w -1))
+      ((eq? key (lit alt-down)) (%move-sample! st w 1))
+      ((eq? key (lit alt-r)) (typed "replace-sample "))
+      ((eq? key (lit alt-v)) (%crossfade-key! st w))
+      ((eq? key (lit alt-f9)) (%hush-sample! st w #f))
+      ((eq? key (lit alt-f10)) (%hush-sample! st w #t))
       ((eq? key (lit alt-m))
         ((fn (_ d)
            (typed (Str8 append "sound amplify "

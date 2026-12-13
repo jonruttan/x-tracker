@@ -158,7 +158,12 @@ left and right change one, and the sound is drawn beneath.
     Alt-Shift-E     resample, its pitch kept
     Alt-Shift-D     stereo to mono: a sample is one channel already
     + -  Alt-+ Alt--                     the C-5 speed a semitone, an octave
+    Alt-V           crossfade the loop's end into the frames before it
     Alt-O  ctrl-z   write the sound to its WAV file; undo an edit of it
+    Alt-D  Alt-P    drop the sample, its file kept; copy it to NAME-2.wav
+    Alt-Up Alt-Down move the sample in the list
+    Alt-R           give the instruments that play it another sample
+    Alt-F9 Alt-F10  mute, solo the instruments that play the sample
 
 The mouse, as in Schism Tracker: a click moves the cursor to a cell, a
 channel, a list's line, a place in the order or a page in the row of
@@ -208,7 +213,10 @@ text is:
     :sound OP [N] [FROM TO]           edit the sound of the sample picked
                                       on F3: reverse invert centre amplify
                                       normalise silence fade-in fade-out cut
-                                      crop resize stretch resample; save
+                                      crop resize stretch resample crossfade;
+                                      save
+    :replace-sample NAME              the instruments that play the sample
+                                      picked play NAME
     :open FILE                        edit another file
     :amplify PCT                      the block's gains taken up or down
     :effects                          list the effects over the whole mix
