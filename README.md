@@ -316,15 +316,20 @@ A module (`.mod`, ProTracker's four channels: M.K., M!K!, FLT4 or
 4CHN) is played through its order, its jumps, breaks and pattern delays
 followed, each place a pattern of the rows played there; a note held
 over a place's end, which the tracker ends and a module plays on, is
-struck again at the next.  Each sample is a WAV file written beside the song
+struck again at the next, at the pitch and volume its slides have
+brought it to.  Each sample is a WAV file written beside the song
 file, `NAME-NN.wav`, at the rate that sounds C-2, which is C4 here, and
 its repeat is its loop; the song file gets a `(wave NAME (sample FILE
 ...))` for each.  A channel is an instrument for each sample it plays,
 its finetune a detune, a note of another sample cutting the one before.
 A note's volume is its gain, the ticks a row (F under 32) are `/k`,
 the tempo (F from 32) `/m` at 2 x TEMPO / 5 ticks a second, a pattern
-delay `/h` and an arpeggio `/a`.  Slides, portamento, vibrato, volume
-slides and a volume set without a note are not read yet.
+delay `/h` and an arpeggio `/a`.  A slide (1, 2, E1, E2) and a tone
+portamento (3, 5) move the period as the spec gives them, a row's at
+its end a slide `/s` of the cents between; a volume slide (A, 5, 6, EA,
+EB) and a volume set without a note are a fade `/f`; a retrigger (E9),
+cut (EC) and delay (ED) are `/r`, `/c` and `/d`.  Vibrato and tremolo
+(4, 7) are not read: the spec gives no units for their depth.
 
     HVSC_BASE=~/C64Music x -l tracker -- import tune.sid -o songs.xon
 

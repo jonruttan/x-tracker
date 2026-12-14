@@ -27,8 +27,9 @@
 ; a place would play again from a row it played from.  Each place is a
 ; pattern of the rows it played, written once however often it comes
 ; back; a note held over its end, which the tracker ends there and a
-; module plays on, is struck again at the next.  A period is the note of the spec's table
-; nearest it, C-1 to B-3, C-2 the tracker's C4 (as Impulse Tracker's
+; module plays on, is struck again at the next, at the pitch and volume
+; its slides have brought it to.  A period is the note of the spec's
+; table nearest it, C-1 to B-3, C-2 the tracker's C4 (as Impulse Tracker's
 ; C-5 is).  A channel is an instrument for each sample it plays, a note
 ; of another sample cutting the one before (/c0).
 ;
@@ -48,6 +49,21 @@
 ; clock a tick, and 709378.92 / 1773447 is 50 / 125, so TEMPO ticks
 ; 2 x TEMPO / 5 times a second, 125 its 50 Hz VBlank.  C sets a note's
 ; volume, its gain; 0 is an arpeggio (/a).
+;
+; The slides are the spec's: 1 and 2 add to the period and take from it
+; (it "Adds to the period"), "called as many times as the speed of the
+; song", a row's ticks, no higher than B-3 (113) nor lower than C-1
+; (856); 3 slides the note sounding toward its own note by as much a
+; tick, 300 on at the speed before; E1 and E2 slide once.  A is a volume
+; slide by its upper nibble a tick, or else down by its lower, "called
+; as many times as the speed"; EA and EB slide once; 5 and 6 slide the
+; volume as A does, 5 the tone portamento on with it.  E9 retriggers
+; the note every so many ticks (/r), EC cuts it at its tick (/c) and ED
+; delays it to its tick (/d), each a tick count in the spec.
+;
+; Not read: vibrato (4, 6's) and tremolo (7), the spec giving neither
+; their depth's units nor their waves; the sample offset (9); E3 to E8.
+; A note whose volume is 0 is not faded up, a fade being of its gain.
 
 (module tracker/mod)
 
@@ -187,12 +203,74 @@
                  (#t "")))
         notes))))
 
+; The spec's highest and lowest periods: a slide goes no further.
+(def %md-top (List ref 0 %md-periods))
+(def %md-bottom (List ref 35 %md-periods))
+(def %md-clamp (fn (_ lo hi x) (if (< x lo) lo (if (< hi x) hi x))))
+
+; PERIOD's pitch in cents above C-1: the semitone of the spec's table it
+; is in, and how far between that one's period and the next.
+(def %md-pc
+  (fn (_ p)
+    ((fn (self k)
+       (def hi (List ref k %md-periods))
+       (def lo (List ref (+ k 1) %md-periods))
+       (if (if (< lo p) #t (= k 34))
+         (+ (* 100 k) (int/ (+ (* 200 (- hi (%md-clamp lo hi p))) (- hi lo)) (* 2 (- hi lo))))
+         (self (+ k 1))))
+     0)))
+
+; VOLUME, 0 to 64, as a gain in percent, to the nearest.
+(def %md-gain (fn (_ vol) (int/ (+ (* vol 100) 32) 64)))
+(def %md-gain-text (fn (_ vol) (if (= vol 64) "" (Str8 append ":" (Str8 str (%md-gain vol))))))
+
+; The period after a row of TICKS ticks of note N's effect from P, TO
+; the tone portamento's goal and SPEED its periods a tick: 1 and 2 slide
+; it up and down by the parameter a tick, 3 and 5 toward TO, E1 and E2
+; once by theirs.
+(def %md-pitch
+  (fn (_ n p to speed ticks)
+    (def e (List ref 2 n))
+    (def v (List ref 3 n))
+    (def sub (int>> v 4))
+    (def lo (int& v 15))
+    (match ((= e 1) (%md-clamp %md-bottom %md-top (- p (* v ticks))))
+           ((= e 2) (%md-clamp %md-bottom %md-top (+ p (* v ticks))))
+           ((if (if (= e 3) #t (= e 5)) (< 0 to) #f)
+             (if (< p to) (%md-min to (+ p (* speed ticks))) (- p (%md-min (- p to) (* speed ticks)))))
+           ((if (= e 14) (= sub 1) #f) (%md-clamp %md-bottom %md-top (- p lo)))
+           ((if (= e 14) (= sub 2) #f) (%md-clamp %md-bottom %md-top (+ p lo)))
+           (#t p))))
+
+; The volume after a row of TICKS ticks of note N's effect from VOL: A,
+; 5 and 6 up by their upper nibble a tick, else down by their lower; EA
+; and EB once by theirs; C, on a row it strikes no note, set.
+(def %md-volume
+  (fn (_ n vol ticks struck)
+    (def e (List ref 2 n))
+    (def v (List ref 3 n))
+    (def hi (int>> v 4))
+    (def lo (int& v 15))
+    (match ((if (= e 10) #t (if (= e 5) #t (= e 6)))
+             (%md-clamp 0 64 (if (< 0 hi) (+ vol (* hi ticks)) (- vol (* lo ticks)))))
+           ((if (= e 14) (= hi 10) #f) (%md-clamp 0 64 (+ vol lo)))
+           ((if (= e 14) (= hi 11) #f) (%md-clamp 0 64 (- vol lo)))
+           ((if (= e 12) (not struck) #f) (%md-min 64 v))
+           (#t vol))))
+
 ; The columns of ROWS: (KEY CELLS) each in the order first heard, KEY
 ; channel x 31 + the sample's index, CELLS a vector of every row's cell.
 ; SAMPLES are the headers; a sample of no more than its one word is not
-; heard.
+; heard.  STARTS marks the rows a place starts at, where a note held
+; into it is struck again at its pitch and volume then.
+;
+; A channel's period and volume move a row at a time, each row's move
+; reached by the row's end: its pitch a slide (/s) of the cents between
+; the periods, its volume a fade (/f) of the gain it reaches over the
+; gain the note has then.  A tone portamento (3, 5) slides the note
+; sounding toward its note, struck no more.
 (def %md-columns
-  (fn (_ rows samples)
+  (fn (_ rows samples starts)
     (def total (List length rows))
     (def cols (Vector make (* %md-channels 31) ()))
     (def made (Vector make 1 ()))
@@ -203,39 +281,90 @@
           (Vector set! 0 (pair k (Vector ref 0 made)) made))
         (Vector ref k cols)))
     (def put! (fn (_ k i s) ((fn (_ v) (Vector set! i (Str8 append (Vector ref i v) s) v)) (col k))))
-    (def cur (Vector make %md-channels 0))
-    (def on (Vector make %md-channels -1))
-    (def arp (Vector make %md-channels #f))
+    (def chans (fn (_ x) (Vector make %md-channels x)))
+    (def cur (chans 0))
+    (def on (chans -1))
+    (def arp (chans #f))
+    (def cut (chans #f))
+    (def per (chans 0))
+    (def goal (chans 0))
+    (def glide (chans 0))
+    (def vol (chans 64))
+    (def heard (chans 10000))
+    (def base (chans 0))
+    (def bent (chans 0))
+    (def slid (chans #f))
+    (def faded (chans #f))
+    (def speed (Vector make 1 %md-speed))
     (def times (Vector make 1 ()))
+    (def at! (fn (_ v c x) (Vector set! c x v)))
+    ; The note of channel C struck at row I in column K, at period P and volume V.
+    (def strike!
+      (fn (_ c i k p v)
+        (Vector set! i (Str8 append (song-note-name (%md-semi p)) (%md-gain-text v)) (col k))
+        (at! per c p) (at! vol c v) (at! heard c (* 100 (%md-gain v)))
+        (at! base c (%md-pc p)) (at! bent c 0) (at! slid c #f) (at! faded c #f) (at! cut c #f)))
     ((fn (self i rs)
        (unless (null? rs)
          (when (= 0 (int% i 256)) (Heap collect))
          (def notes (first rs))
+         (List for-each (fn (_ n) (when (if (= (List ref 2 n) 15) (if (< 0 (List ref 3 n)) (< (List ref 3 n) 32) #f) #f) (Vector set! 0 (List ref 3 n) speed))) notes)
+         (def ticks (Vector ref 0 speed))
          (List for-each
            (fn (_ c)
              (def n (List ref c notes))
+             (def e (List ref 2 n))
+             (def v (List ref 3 n))
+             (def sub (if (= e 14) (int>> v 4) -1))
              (def s (List ref 1 n))
              (when (< 0 s) (Vector set! c s cur))
              (def s1 (Vector ref c cur))
              (def h (if (< 0 s1) (List ref (- s1 1) samples) ()))
-             (when (if (< 0 (first n)) (if (null? h) #f (< 2 (first h))) #f)
-               (def k (+ (* c 31) (- s1 1)))
+             (def k (if (null? h) -1 (+ (* c 31) (- s1 1))))
+             (def toward (if (if (= e 3) #t (= e 5)) (if (< -1 (Vector ref c on)) (= k (Vector ref c on)) #f) #f))
+             (when (if toward (< 0 (first n)) #f) (at! goal c (first n)))
+             (when (if (= e 3) (< 0 v) #f) (at! glide c v))
+             (def struck (if (< 0 (first n)) (if (null? h) #f (if (< 2 (first h)) (not toward) #f)) #f))
+             (when struck
                (def was (Vector ref c on))
                (when (if (< -1 was) (not (= was k)) #f) (put! was i "/c0"))
                (Vector set! c k on)
                (Vector set! c #f arp)
-               (def vol (if (= (List ref 2 n) 12) (%md-min 64 (List ref 3 n)) (List ref 2 h)))
-               (Vector set! i (Str8 append (song-note-name (%md-semi (first n)))
-                                (if (= vol 64) "" (Str8 append ":" (Str8 str (int/ (+ (* vol 100) 32) 64)))))
-                 (col k)))
+               (at! goal c 0)
+               (strike! c i k (first n) (if (= e 12) (%md-min 64 v) (List ref 2 h)))
+               (when (= sub 13) (put! k i (Str8 append "/d" (Str8 str (int& v 15))))))
              (def k1 (Vector ref c on))
-             (when (< -1 k1)
-               (if (if (= (List ref 2 n) 0) (< 0 (List ref 3 n)) #f)
-                 (do (put! k1 i (Str8 append "/a" (Str8 str (int>> (List ref 3 n) 4)) "," (Str8 str (int& (List ref 3 n) 15))))
+             (when (if (< -1 k1) (not (Vector ref c cut)) #f)
+               (when (if struck #f (Vector ref i starts)) (strike! c i k1 (Vector ref c per) (Vector ref c vol)))
+               (if (if (= e 0) (< 0 v) #f)
+                 (do (put! k1 i (Str8 append "/a" (Str8 str (int>> v 4)) "," (Str8 str (int& v 15))))
                      (Vector set! c #t arp))
                  (when (Vector ref c arp)
                    (put! k1 i "/a0")
-                   (Vector set! c #f arp)))))
+                   (Vector set! c #f arp)))
+               (def p (%md-pitch n (Vector ref c per) (Vector ref c goal) (Vector ref c glide) ticks))
+               (at! per c p)
+               (def bend (- (- (%md-pc p) (Vector ref c base)) (Vector ref c bent)))
+               (if (= bend 0)
+                 (when (Vector ref c slid) (put! k1 i "/s0") (at! slid c #f))
+                 (do (put! k1 i (Str8 append "/s" (Str8 str bend)))
+                     (at! bent c (+ bend (Vector ref c bent)))
+                     (at! slid c #t)))
+               (def was-vol (Vector ref c vol))
+               (def now-vol (%md-volume n was-vol ticks struck))
+               (at! vol c now-vol)
+               (def was-heard (Vector ref c heard))
+               (def want (int/ (+ (* now-vol 10000) 32) 64))
+               (def fade (if (if (= now-vol was-vol) #t (= was-heard 0)) 100 (int/ (+ (* 100 want) (int/ was-heard 2)) was-heard)))
+               (if (= fade 100)
+                 (when (Vector ref c faded) (put! k1 i "/f100") (at! faded c #f))
+                 (do (put! k1 i (Str8 append "/f" (Str8 str fade)))
+                     (at! heard c (int/ (* was-heard fade) 100))
+                     (at! faded c #t)))
+               (when (if (= sub 9) (< 0 (int& v 15)) #f) (put! k1 i (Str8 append "/r" (Str8 str (int& v 15)))))
+               (when (= sub 12)
+                 (put! k1 i (Str8 append "/c" (Str8 str (int& v 15))))
+                 (when (< (int& v 15) ticks) (at! cut c #t)))))
            (List range 0 %md-channels))
          ((fn (_ t) (unless (str=? t "") (Vector set! 0 (pair (pair i t) (Vector ref 0 times)) times))) (%md-time notes))
          (self (+ i 1) (rest rs))))
@@ -294,7 +423,9 @@
     (when (< size (+ 1084 (* patterns %md-pattern-bytes))) (%md-fail "the module's patterns run past its end"))
     (def played (%md-played buf at places len))
     (def rows (first played))
-    (def columns (%md-columns rows samples))
+    (def starts (Vector make (List length rows) #f))
+    (List fold (fn (_ r n) (when (< r (Vector length starts)) (Vector set! r #t starts)) (+ r n)) 0 (rest played))
+    (def columns (%md-columns rows samples starts))
     (Heap collect)
     (def wname (%md-wave-name name))
     ; Each sample's first byte, after the patterns and the samples before it.
@@ -327,7 +458,7 @@
     (list
       (score-song name (Str8 append "(tick-rate " (Str8 str (first rate)) " " (Str8 str (rest rate)) ") (ticks " (Str8 str %md-speed) ")\n  (limit 90 120)")
         (List map (fn (_ c) (instrument (first c))) columns)
-        (List map (fn (_ c) (list (name-of (first c)) #t (List ref 1 c))) columns)
+        (List map (fn (_ c) (list (name-of (first c)) #f (List ref 1 c))) columns)
         (rest played))
       waves)))
 
