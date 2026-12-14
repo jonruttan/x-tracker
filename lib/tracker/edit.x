@@ -43,7 +43,7 @@
   player-start-at! player-tension player-pace player-volume player-volume! player-hears? player-mute! player-solo!
   player-muted? player-soloed? player-unmute! player-loop! player-loop player-order-loop! player-render! player-pcm player-pcm! player-edited player-wav
   player-pattern player-spectrum-on!)
-(import tracker/sample sample-copy sample-crossfade sample-cut sample-resample sample-reverse sample-invert sample-centre sample-normalise
+(import tracker/sample sample-copy sample-crossfade sample-pingpong? sample-cut sample-resample sample-reverse sample-invert sample-centre sample-normalise
   sample-amplify sample-silence sample-fade sample-peak sample-write! sample-setting sample-set-setting sample-loop sample-set-loop)
 (import tracker/help help-index help-topic help-topics help-on)
 (import tracker/cell cell-parts cell-join cell-note?)
@@ -1746,11 +1746,16 @@
 (def %sample-fields
   (list (list "Default volume" (lit volume)) (list "Global volume" (lit global)) (list "Default pan" (lit pan))
         (list "C-5 speed" (lit speed)) (list "Loop start" (lit loop-start)) (list "Loop end" (lit loop-end))
+        (list "Loop way" (lit loop-way))
         (list "Sustain start" (lit sustain-start)) (list "Sustain end" (lit sustain-end))
         (list "Vibrato speed" (lit vib-speed)) (list "Vibrato depth" (lit vib-depth)) (list "Vibrato rate" (lit vib-rate))
         (list "Vibrato wave" (lit vib-wave))))
 
 (def %vib-waves (list (lit sine) (lit ramp) (lit square) (lit random)))
+(def %loop-ways (list (lit forward) (lit pingpong)))
+
+; The names setting KEY is one of, or nil for one that is a number.
+(def %field-choices (fn (_ key) (match ((eq? key (lit vib-wave)) %vib-waves) ((eq? key (lit loop-way)) %loop-ways) (#t ()))))
 
 ; The loop of ARGS, else D's own, (START END), or nil.
 (def %sample-loop-of (fn (_ args d) (if (null? (sample-loop args)) (if (null? d) () (List ref 3 d)) (sample-loop args))))
@@ -1772,6 +1777,7 @@
       ((eq? key (lit speed)) (one (lit speed) (if (null? d) () (first d))))
       ((eq? key (lit loop-start)) (if (null? loop) () (first loop)))
       ((eq? key (lit loop-end)) (if (null? loop) () (List ref 1 loop)))
+      ((eq? key (lit loop-way)) (if (null? loop) () (if (sample-pingpong? args) (lit pingpong) (lit forward))))
       ((eq? key (lit sustain-start)) (if (null? sus) () (first sus)))
       ((eq? key (lit sustain-end)) (if (null? sus) () (List ref 1 sus)))
       ((eq? key (lit vib-speed)) (first (%vibrato-of args)))
@@ -1797,8 +1803,12 @@
       ((List includes? key (list (lit volume) (lit global))) (sample-set-setting args key (list (%clamped v 0 64))))
       ((eq? key (lit pan)) (sample-set-setting args key (if (null? v) () (list (%clamped v 0 64)))))
       ((eq? key (lit speed)) (sample-set-setting args key (list (%clamped v 1 999999))))
+      ; A loop turned off loses its way too: on again, it goes forwards.
+      ((if (null? v) (List includes? key (list (lit loop-start) (lit loop-end))) #f)
+        (sample-set-setting (sample-set-loop args ()) (lit loop) ()))
       ((eq? key (lit loop-start)) (sample-set-loop args (points loop 0)))
       ((eq? key (lit loop-end)) (sample-set-loop args (points loop 1)))
+      ((eq? key (lit loop-way)) (sample-set-setting args (lit loop) (if (eq? v (lit pingpong)) (list v) ())))
       ((eq? key (lit sustain-start)) (sample-set-setting args (lit sustain) (points sus 0)))
       ((eq? key (lit sustain-end)) (sample-set-setting args (lit sustain) (points sus 1)))
       ((eq? key (lit vib-wave)) (sample-set-setting args (lit vibrato) (List update 3 v vib)))
@@ -1822,12 +1832,15 @@
     (def d (%sound st w))
     (def frames (if (null? d) 1 (List ref 1 d)))
     (def v (%field-value args d key))
+    (def names (%field-choices key))
+    (if (if (eq? key (lit loop-way)) (null? v) #f) (edit-message! st "The sample has no loop: Tab to Loop start, then Space.")
     (%sample-form! st w
       (match
-        ((eq? key (lit vib-wave))
-          (%field-set args frames key (List ref (int% (+ (List find-index (fn (_ x) (eq? x v)) %vib-waves) (if (< delta 0) 3 1)) 4) %vib-waves)))
+        ((pair? names)
+          (%field-set args frames key
+            (List ref (int% (+ (List find-index (fn (_ x) (eq? x v)) names) (if (< delta 0) (- (List length names) 1) 1)) (List length names)) names)))
         ((null? v) (%field-set args frames key (match ((eq? key (lit pan)) 32) ((List includes? key (list (lit loop-end) (lit sustain-end))) frames) (#t 0))))
-        (#t (%field-set args frames key (+ v delta)))))))
+        (#t (%field-set args frames key (+ v delta))))))))
 
 ; How far left and right move setting KEY of a sound of FRAMES, and with
 ; Alt.
@@ -1930,10 +1943,12 @@
       ((str=? op "set")
         ((fn (_ key)
            (match ((null? key) (edit-message! st (Str8 append ":sound set KEY N, KEY one of " (Str8 join " " (List map (fn (_ f) (symbol->str (List ref 1 f))) %sample-fields)))))
-                  ((eq? key (lit vib-wave))
-                    (if (if (< 2 (List length args)) (List includes? (str->sym (List ref 2 args)) %vib-waves) #f)
+                  ((if (eq? key (lit loop-way)) (null? (%field-value (%sample-args st w) d key)) #f)
+                    (edit-message! st "The sample has no loop: Tab to Loop start, then Space."))
+                  ((pair? (%field-choices key))
+                    (if (if (< 2 (List length args)) (List includes? (str->sym (List ref 2 args)) (%field-choices key)) #f)
                       (%sample-form! st w (%field-set (%sample-args st w) (if (null? d) 1 (List ref 1 d)) key (str->sym (List ref 2 args))))
-                      (edit-message! st ":sound set vib-wave sine|ramp|square|random")))
+                      (edit-message! st (Str8 append ":sound set " (symbol->str key) " " (Str8 join "|" (List map symbol->str (%field-choices key)))))))
                   ((if (< 2 (List length args)) (str=? (List ref 2 args) "off") #f)
                     (%sample-form! st w (%field-set (%sample-args st w) (if (null? d) 1 (List ref 1 d)) key ())))
                   ((if (< 2 (List length args)) (null? (%num (List ref 2 args))) #t) (edit-message! st ":sound set KEY N, or off"))
@@ -2160,8 +2175,12 @@
                                    (if (List includes? key (list (lit alt-left) (lit alt-right))) (rest steps) (first steps)))))
          (%field-steps fkey (frames))))
       ((if (%is? key " ") (List includes? fkey (list (lit pan) (lit loop-start) (lit loop-end) (lit sustain-start) (lit sustain-end))) #f)
-        (if (null? (%field-value (%sample-args st w) (%sound st w) fkey)) (%field-step! st fkey 0)
-          (%sample-form! st w (%field-set (%sample-args st w) (frames) fkey ()))))
+        ; A loop goes off, on, there and back, off; the others off and on.
+        (match ((null? (%field-value (%sample-args st w) (%sound st w) fkey)) (%field-step! st fkey 0))
+               ((if (List includes? fkey (list (lit loop-start) (lit loop-end))) (not (sample-pingpong? (%sample-args st w))) #f)
+                 (%field-step! st (lit loop-way) 1))
+               (#t (%sample-form! st w (%field-set (%sample-args st w) (frames) fkey ())))))
+      ((if (%is? key " ") (eq? fkey (lit loop-way)) #f) (%field-step! st fkey 1))
       ((eq? key (lit enter))
         ((fn (_ v) (typed (Str8 append "sound set " (symbol->str fkey) " " (if (null? v) "off" (if (symbol? v) (symbol->str v) (Str8 str v))))))
          (%field-value (%sample-args st w) (%sound st w) fkey)))
