@@ -761,6 +761,7 @@
       ((str=? cmd "sound") (%sound-cmd! st args))
       ((str=? cmd "replace-sample") (%replace-sample-cmd! st args))
       ((str=? cmd "open") (%open-cmd! st args))
+      ((str=? cmd "new") (%new-cmd! st))
       ((str=? cmd "amplify")
         (if (null? (%get st %pattern)) (edit-message! st "No pattern.")
           (%number-cmd! st args 0 400 (fn (_ n) (%map-block! st (fn (_ c) (%amplified c n)))))))
@@ -1229,6 +1230,11 @@
 ; The entry of %page-keys whose F-key or Alt key KEY is, or nil.
 (def %page-of-key (fn (_ key) (List find (fn (_ p) (if (eq? key (List ref 2 p)) #t (eq? key (List ref 3 p)))) %page-keys)))
 
+; The channel Alt and F1 to F8 mutes, in a list, or nil: 0 for Alt-F1.
+(def %channel-keys (lit (alt-f1 alt-f2 alt-f3 alt-f4 alt-f5 alt-f6 alt-f7 alt-f8)))
+(def %channel-of-key
+  (fn (_ key) ((fn (_ i) (if (null? i) () (list i))) (List find-index (fn (_ k) (eq? k key)) %channel-keys))))
+
 ; :page NAME: the page whose name NAME is, or starts with.
 (def %page-command!
   (fn (_ st name)
@@ -1270,12 +1276,18 @@
       ((eq? key (lit shift-f10)) (do (%render-key! st) #t))
       ((eq? key (lit f8)) (do (%stop! st) #t))
       ((if (eq? key (lit ctrl-s)) #t (eq? key (lit f10))) (do (%write! st ()) #t))
-      ((eq? key (lit f9)) (do (%put! st %input (pair (lit command) "open ")) #t))
+      ((if (eq? key (lit f9)) #t (eq? key (lit clear))) (do (%put! st %input (pair (lit command) "open ")) #t))
+      ((eq? key (lit kill-word)) (do (%put! st %input (pair (lit command) (Str8 append "w " (if (null? (%get st %path)) "" (%get st %path))))) #t))
+      ((eq? key (lit ctrl-n)) (do (%new-cmd! st) #t))
       ((eq? key (lit ctrl-q)) (do (%quit! st #f) #t))
       ((eq? key (lit ctrl-z)) (do (%undo-step! st %undo %redo "undo") #t))
       ((eq? key (lit ctrl-y)) (do (%undo-step! st %redo %undo "redo") #t))
       ((if has-pattern (if (eq? key (lit alt-f9)) (not (eq? (%get st %page) (lit samples))) #f) #f) (do (%hush! st (lit channel) (%get st %chan) #f) #t))
       ((if has-pattern (if (eq? key (lit alt-f10)) (not (eq? (%get st %page) (lit samples))) #f) #f) (do (%hush! st (lit channel) (%get st %chan) #t) #t))
+      ((pair? (%channel-of-key key))
+        (do (if (< (first (%channel-of-key key)) (List length (%channels st))) (%hush! st (lit channel) (first (%channel-of-key key)) #f)
+              (edit-message! st (Str8 append "The pattern has no channel " (Str8 str (first (%channel-of-key key))) ".")))
+            #t))
       (#t #f))))
 
 ; A key on a page other than the pattern's: Escape goes back to it; :,
@@ -2281,6 +2293,21 @@
               (edit-message! st (Str8 append "Opened " path "."))
               ()))))))
 
+; :new and Ctrl-N: a new file of one empty song, with no name.  A song
+; changed is warned of first, as :open warns.
+(def %new-cmd!
+  (fn (_ st)
+    (match
+      ((if (file-changed? (%get st %doc)) (not (%get st %warned)) #f)
+        (do (%put! st %warned #t) (edit-message! st "The song has changed: :w writes it, :new again leaves it.")))
+      (#t (do (%put! st %doc (file-add-song (file-parse "") (song-new "untitled")))
+              (%put! st %path ())
+              (%put! st %undo ()) (%put! st %redo ()) (%put! st %warned #f)
+              (%go-song! st 0)
+              (%sync-waves! st)
+              (%show-page! st (lit pattern))
+              (edit-message! st "A new song: :w FILE writes it."))))))
+
 ; CELL's gain taken to PCT percent of itself: a note's, held and let-go
 ; cells as they were.
 (def %amplified
@@ -2664,7 +2691,10 @@
 ; A key pressed: taken as the key of the action it is bound to, but in a
 ; line being typed (tracker/config).
 (def edit-key!
-  (fn (_ st typed)
+  (fn (_ st pressed)
+    ; Ctrl-N is down in a line typed and in a list, as Term key reads it.
+    (def listed (if (null? (%get st %input)) (if (null? (%get st %pick)) (not (null? (%get st %browse))) #t) #t))
+    (def typed (if (if (eq? pressed (lit ctrl-n)) listed #f) (lit down) pressed))
     (def key (match ((pair? typed) typed) ((null? (%get st %input)) (config-key (%get st %config) typed)) (#t typed)))
     (match
       ((null? key) ())

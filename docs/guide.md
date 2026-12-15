@@ -462,9 +462,13 @@ the order, and the settings file binds other keys to them,
   stops, and Shift-F8 pauses and plays on from where it stopped.
   Ctrl-F6 plays the pattern from the cursor's row.  Ctrl-F7 marks the
   cursor's row for F7, and at the mark takes it away.
-- F9 opens another file, as `:open FILE`; F10 or ctrl-s writes, as
+- F9 or ctrl-l opens another file, as `:open FILE`; F10 or ctrl-s writes, as
   `:w`; Shift-F10 types `:render FILE`, the file's name with `.wav`;
-  ctrl-q quits, as `:q`.
+  ctrl-q quits, as `:q`.  ctrl-w types `:w` and the file's name, to write
+  it under another; ctrl-n starts a new file of one empty song, as
+  `:new`, and asks twice when the song has changes not written.
+- Alt-F1 to Alt-F8 mute channels 0 to 7 from any page, and again hear
+  them.
 
 ### The mouse
 
