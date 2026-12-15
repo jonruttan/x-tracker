@@ -164,7 +164,8 @@
         ((fn (_ key)
            (match
              ((null? key) ())
-             (#t (do (if (eq? key (lit clear)) (term (lit repaint)) (edit-key! st key))
+             (#t (do (when (eq? key (lit clear)) (term (lit repaint)))
+                     (edit-key! st key)
                      (match
                        ((if (< keys %ap-batch) (%ap-waiting? reader 0) #f)
                          (self st reader term rounds (+ dirty 1) (+ keys 1)))

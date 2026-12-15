@@ -33,8 +33,10 @@
         (list (list (lit page-order)) "F11 Alt-6" "the order list: L on a first place and L on a last loops them; L again stops")
         (list (list (lit page-song)) "F12 Alt-7" "the song's settings, its names and its effects: Enter edits one, Delete drops it")
         (list () ":page NAME" "the page named, or the one its name starts with: :page o the order")
-        (list () "F9" "open a file, as :open")
+        (list () "F9 ctrl-l" "open a file, as :open")
         (list () "F10 ctrl-s" "write the file, as :w")
+        (list () "ctrl-w" "write it under a name typed: :w and the file's name, to change")
+        (list () "ctrl-n" "a new file of one empty song, as :new")
         (list () "Shift-F10" "render the song to a WAV file: :render FILE typed, the file's name with .wav")
         (list () "Escape" "on a page, back to the pattern")
         "Notes"
@@ -93,6 +95,7 @@
         (list (list (lit play-here)) "G" "play the song from the cursor's row")
         (list (list (lit loop)) "L" "loop rows: L on the first, L on the last; L again stops")
         (list (list (lit mute-channel) (lit solo-channel)) "M S  Alt-F9 Alt-F10" "mute the channel, solo it; again to undo")
+        (list () "Alt-F1 to Alt-F8" "mute channel 0 to 7, on any page; again to undo")
         (list (list (lit mute-instrument) (lit solo-instrument)) "H A" "mute the channel's instrument, solo it")
         (list (list (lit tension-down) (lit tension-up)) "; '" "the tension down, up: the tension layer and tempo")
         (list (list (lit pace-down) (lit pace-up)) "_ +" "the pace down, up: the whole song slower, faster")
@@ -154,6 +157,7 @@
         (list "wq" ":wq [FILE]  :x [FILE]" "write, then quit")
         (list "x" ":x [FILE]" "write, then quit, as :wq")
         (list "open" ":open FILE" "edit FILE in place of this file; refused once while there are changes not written")
+        (list "new" ":new" "a new file of one empty song, with no name; refused once while there are changes not written")
         "Songs"
         (list "song" ":song [NAME]" "edit the song NAME, made if new; alone, pick one from a list")
         (list "rename" ":rename NAME" "rename the song")

@@ -183,7 +183,9 @@ x -l tracker -- help /v | head -1 -> cell effect  /vD,P
 |----------------------------|----------------------------------------------|
 | `F1` `F2` `F3` `F4`        | help; the pattern; samples; instruments      |
 | `F11` `F12`                | the order list; the song's settings and names |
-| `F9`, `F10` or `ctrl-s`    | open a file; write it                        |
+| `F9` or `ctrl-l`           | open a file                                  |
+| `F10` or `ctrl-s`, `ctrl-w` | write the file; under a name typed          |
+| `ctrl-n`                   | a new file of one empty song                 |
 | `F5`                       | play, and show what plays                    |
 | `F6` `F7` `F8`             | play the pattern; from the mark or row; stop |
 | `Ctrl-F6` `Ctrl-F7`        | the pattern from the row; mark the row       |
@@ -209,6 +211,7 @@ x -l tracker -- help /v | head -1 -> cell effect  /vD,P
 | Space, `p`, `G`            | play or stop; the pattern looped; from the row |
 | `L`                        | loop rows: on the first, then on the last    |
 | `M` `S`, `H` `A`           | mute, solo the channel; its instrument       |
+| `Alt-F1` to `Alt-F8`       | mute channels 0 to 7, on any page            |
 | `;` `'`, `_` `+`, `9` `0`  | tension; pace; volume: down, up              |
 | `F`                        | follow the playing, or stop                  |
 | `:`, `?`                   | a command; the help                          |
@@ -233,7 +236,7 @@ x -l tracker -- help /v | head -1 -> cell effect  /vD,P
 | Command                        | Does                                     |
 |--------------------------------|------------------------------------------|
 | `:w [FILE]` `:q` `:q!` `:wq`   | write; quit; quit, changes lost; both    |
-| `:open FILE`                   | edit another file                        |
+| `:open FILE` `:new`            | edit another file; a new one             |
 | `:song [NAME]`                 | edit or make a song; alone, pick one     |
 | `:rename NAME` `:copy-song NAME` `:drop-song` | rename, copy, drop the song |
 | `:bpm N` `:rows N` `:ticks N` `:tension-bpm N` | the song's timing        |
