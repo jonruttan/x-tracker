@@ -72,7 +72,7 @@ written back as a WAV file.
 (def a (form))
 (spec-keys! st (list 'complete 'complete " " 'right 'complete 'complete " " 'alt-right))
 (def b (form))
-(spec-keys! st (list 'complete 'complete 'complete 'complete 'complete 'complete 'complete 'right 'enter))
+(spec-keys! st (list 'complete 'complete 'complete 'complete 'complete 'complete 'complete 'complete 'right 'enter))
 (write (list a b (form) (rest (Vector ref 12 st))))
 ```
 ---
@@ -184,13 +184,76 @@ writes nothing and says so.
 (unless (File exists? dir) (File mkdir dir))
 (sample-write! (first (sample-resample (first (Bytes of-hex "00000040ff7f0040000000c00180ffbf")) 8 2000 #t)) 2000 8000 (Str8 append dir "/d.wav"))
 (def st (edit-make (file-parse "(wave kick (sample \"d.wav\" 100 1900 (sustain 10 20)))\n(song \"t\" (instrument a (wave kick)) (pattern p (a \"C4\")) (order p))") (Str8 append dir "/t.xon") ()))
-(def screen (Screen make 30 80))
+(def screen (Screen make 31 80))
 (spec-keys! st (list 'f3 'complete))
 (spec-draw! st screen)
-(write (List map (fn (_ i) (Str8 trim-right (Screen row-text screen i))) (List range 3 29)))
+(write (List map (fn (_ i) (Str8 trim-right (Screen row-text screen i))) (List range 3 30)))
 ```
 ---
-    (" Sample list                                Settings of kick" "" "  kick           d.wav                      Default volume  64" "                                            Global volume   64" "                                            Default pan     off" "                                            C-5 speed       8000 Hz" "                                            Loop start      100" "                                            Loop end        1900" "                                            Sustain start   10" "                                            Sustain end     20" "                                            Vibrato speed   0" "                                            Vibrato depth   0" "                                            Vibrato rate    0" "                                            Vibrato wave    sine" "" " Sound   2000 frames, 0.25 s at C-5   Alt-O writes it to d.wav" "              ||||||||||||||" "       ||||||||            |||||||" " |||||||                         ||||||||" "                                        |||||||" "                                              ||||||||            |||||||||||||" "                                                     ||||||||||||||" "" " }  [                                                                      ]" " Sustain loops and vibrato are kept, and not heard: the mixer has neither." "")
+    (" Sample list                                Settings of kick" "" "  kick           d.wav                      Default volume  64" "                                            Global volume   64" "                                            Default pan     off" "                                            C-5 speed       8000 Hz" "                                            Loop start      100" "                                            Loop end        1900" "                                            Loop way        forward" "                                            Sustain start   10" "                                            Sustain end     20" "                                            Vibrato speed   0" "                                            Vibrato depth   0" "                                            Vibrato rate    0" "                                            Vibrato wave    sine" "" " Sound   2000 frames, 0.25 s at C-5   Alt-O writes it to d.wav" "              ||||||||||||||" "       ||||||||            |||||||" " |||||||                         ||||||||" "                                        |||||||" "                                              ||||||||            |||||||||||||" "                                                     ||||||||||||||" "" " }  [                                                                      ]" " Sustain loops and vibrato are kept, and not heard: the mixer has neither." "")
+
+## ping-pong loops
+
+### a loop unrolled is its frames forwards, then backwards without its two ends
+
+```tracker
+(def pcm (first (Bytes of-hex "000000100020003000400050")))
+(def fr (fn (_ u) (list (List map (fn (_ i) (sample-frame (first u) i)) (List range 0 (List ref 1 u))) (List ref 1 u))))
+(write (list (fr (sample-pingpong pcm 1 5)) (fr (sample-pingpong pcm 1 3))
+  (sample-pingpong? (lit ("f.wav" 1 5 (loop pingpong)))) (sample-pingpong? (lit ("f.wav" 1 5)))))
+```
+---
+    (((0 4096 8192 12288 16384 12288 8192) 7) ((0 4096 8192) 3) #t #f)
+
+### a ping-pong loop is heard as the unrolled sound looped forwards, and not as its loop forwards
+
+```tracker
+(import x/core/doors str-make)
+(def dir (Str8 append ((fn (_ d) (if (null? d) "/tmp" d)) (Sys getenv "TMPDIR")) "/x-tracker-spec-pingpong"))
+(unless (File exists? dir) (File mkdir dir))
+(sample-write! (first (Bytes of-hex "000000100020003000400050")) 6 8000 (Str8 append dir "/p.wav"))
+(sample-write! (first (Bytes of-hex "0000001000200030004000300020")) 7 8000 (Str8 append dir "/u.wav"))
+(def heard
+  (fn (_ args out)
+    (def pl (player-open () (file-waves (file-parse (Str8 append "(wave s (sample " args "))")) dir)))
+    (player-render! pl (song-parse "(song \"t\" (bpm 600) (instrument a (wave s) (env (0 100) (60000 100))) (pattern p (a \"C4\")) (order p))") (Str8 append dir "/" out))
+    (def fd (File open (Str8 append dir "/" out) 'rdonly))
+    (File seek fd 44)
+    (def buf (str-make 1600))
+    (File read fd buf 1600)
+    (File close fd)
+    (List map (fn (_ i) (sample-frame buf i)) (List range 0 800))))
+(def there-and-back (heard "\"p.wav\" 1 5 (loop pingpong)" "a.wav"))
+(write (list (equal? there-and-back (heard "\"u.wav\" 1 7" "b.wav")) (equal? there-and-back (heard "\"p.wav\" 1 5" "c.wav"))))
+```
+---
+    (#t #f)
+
+### Space on a loop turns it on, then there and back, then off; Loop way picks either, as :sound set loop-way does
+
+```tracker
+(def dir (Str8 append ((fn (_ d) (if (null? d) "/tmp" d)) (Sys getenv "TMPDIR")) "/x-tracker-spec-samples"))
+(unless (File exists? dir) (File mkdir dir))
+(sample-write! (first (sample-resample (first (Bytes of-hex "00000040ff7f0040000000c00180ffbf")) 8 2000 #t)) 2000 8000 (Str8 append dir "/w.wav"))
+(def st (edit-make (file-parse "(wave kick (sample \"w.wav\"))\n(song \"t\" (instrument a (wave kick)) (pattern p (a \"C4\")) (order p))") (Str8 append dir "/t.xon") ()))
+(def form (fn (_) (List ref 2 (first (file-waves (edit-doc st))))))
+(spec-keys! st (list 'f3 'complete 'complete 'complete 'complete 'complete 'complete 'complete 'right))
+(def no-loop (list (edit-message st) (form)))
+(spec-keys! st (list 'shift-tab 'shift-tab " "))
+(def on (form))
+(spec-keys! st (list " "))
+(def back (form))
+(spec-keys! st (list " "))
+(def off (form))
+(spec-keys! st (list " " 'complete 'complete 'right))
+(def picked (form))
+(spec-keys! st (list 'left 'right 'enter))
+(def typed (rest (Vector ref 12 st)))
+(spec-keys! st (list 'escape ":sound set loop-way forward" 'enter))
+(write (list no-loop on back off picked typed (form)))
+```
+---
+    (("The sample has no loop: Tab to Loop start, then Space." ('sample "w.wav")) ('sample "w.wav" 0 2000) ('sample "w.wav" 0 2000 ('loop 'pingpong)) ('sample "w.wav") ('sample "w.wav" 0 2000 ('loop 'pingpong)) "sound set loop-way pingpong" ('sample "w.wav" 0 2000))
 
 ## the list
 

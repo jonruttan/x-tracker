@@ -67,7 +67,7 @@
 (import x/audio/tracker)
 (import audio/sound)
 (import tracker/file file-sample?)
-(import tracker/sample sample-setting sample-loop sample-root)
+(import tracker/sample sample-setting sample-loop sample-root sample-pingpong sample-pingpong?)
 (import x/core/doors int/ int% mem-copy mem-set str->ptr int->ptr ptr->int str-make)
 (import tracker/song song-note-name song-form song-order song-set-pattern song-prop song-instruments song-pattern song-patterns
   pattern-rows)
@@ -152,9 +152,14 @@
                      ((not (null? (List ref 4 d))) (song-note-name (- (List ref 4 d) 12)))
                      (#t "C4")))
     (def rate (if (null? speed) (first d) (first speed)))
-    (if (null? loop)
-      (Mixer sample! name (List ref 2 d) frames rate note)
-      (Mixer sample! name (List ref 2 d) frames rate note (first loop) (List ref 1 loop)))))
+    (match
+      ((null? loop) (Mixer sample! name (List ref 2 d) frames rate note))
+      ; The mixer loops forwards only: a loop that goes there and back is
+      ; given it unrolled, backwards after forwards.
+      ((sample-pingpong? args)
+        ((fn (_ u) (Mixer sample! name (first u) (List ref 1 u) rate note (first loop) (List ref 1 u)))
+         (sample-pingpong (List ref 2 d) (first loop) (List ref 1 loop))))
+      (#t (Mixer sample! name (List ref 2 d) frames rate note (first loop) (List ref 1 loop))))))
 
 ; Song form F with each instrument that plays a sample of WAVES heard as
 ; the sample's settings say: its gain times the sample's volume and

@@ -107,7 +107,7 @@
         (list () "up down" "pick a sample; Enter its :sample, Insert a new one")
         (list () "Tab Shift-Tab" "the next setting, the one before; past the last, the list again")
         (list () "left right  Alt-left Alt-right" "the setting down, up; a step at a time, with Alt a big step")
-        (list () "Space" "on a pan, a loop or a sustain loop, turn it on or off; else hear the sample")
+        (list () "Space" "on a pan or a sustain loop, turn it on or off; on a loop, on, then ping-pong, then off; else hear the sample")
         (list () "z s x ... q 2 w ..." "hear the sample at the note, in the octave")
         (list () "Alt-G Alt-I Alt-H" "the sound reversed, upside down, centred about 0")
         (list () "Alt-Shift-D" "stereo to mono: a sample is one channel already, a file's channels read as their mean")
@@ -390,7 +390,7 @@
         "-w SONGS.xon borrows the waves another song file makes; :waves keep copies the borrowed in."
         "A sample is not a made wave: a WAV, AIFF, FLAC, Ogg Vorbis or MP3 file, (wave NAME (sample FILE [ROOT] [START END] SETTING ...)),"
         "  its settings as Impulse Tracker keeps them: (volume 0-64) (global 0-64) (pan 0-64) (speed HZ, C-5)"
-        "  (sustain START END) (vibrato SPEED DEPTH RATE sine|ramp|square|random).  F3 edits them."
+        "  (loop pingpong: there and back) (sustain START END) (vibrato SPEED DEPTH RATE sine|ramp|square|random).  F3 edits them."
         "  The sustain loop and the vibrato are kept, and not heard: the mixer has neither."))
 
 ; The topics, (NAME SUMMARY LINES-FN).

@@ -271,6 +271,24 @@
       (List range 0 n))
     s))
 
+; PCM up to its loop's end, END, then the loop from START backwards
+; without its two ends: (PCM FRAMES).  Looped from START to FRAMES it is
+; the loop played forwards then backwards, over and over.
+(def sample-pingpong
+  (fn (_ pcm start end)
+    (def m (%max 0 (int- (int- end start) 2)))
+    (def n (int+ end m))
+    (def s (str-make (int+ (int* n 2) 1)))
+    (mem-copy (str->ptr s) (str->ptr pcm) (int* end 2))
+    (when (int< 0 m)
+      (mem-copy (int->ptr (int+ (%addr s) (int* end 2)))
+                (str->ptr (sample-reverse (sample-copy pcm (int+ start 1) (int- end 1)) m))
+                (int* m 2)))
+    (list s n)))
+
+; Whether ARGS loops forwards then backwards, (loop pingpong).
+(def sample-pingpong? (fn (_ args) (equal? (sample-setting args (lit loop)) (list (lit pingpong)))))
+
 ; The FRAMES of PCM without frames FROM up to TO: (PCM FRAMES).
 (def sample-cut
   (fn (_ pcm frames from to)
@@ -349,6 +367,7 @@
 ;   (pan 0..64)            where it is heard, 32 the middle; none, where
 ;                          the instrument puts it
 ;   (speed HZ)             the frames a second that sound C4, IT's C-5
+;   (loop pingpong)        its loop played forwards then backwards
 ;   (sustain START END)    its sustain loop
 ;   (vibrato SPEED DEPTH RATE WAVE)  its vibrato, WAVE sine, ramp,
 ;                          square or random
@@ -380,5 +399,5 @@
 (def sample-root (fn (_ args) (List find str? (rest args))))
 
 (provide tracker/sample sample-copy sample-frame sample-amplify sample-invert sample-silence sample-fade sample-mean
-  sample-centre sample-peak sample-normalise sample-reverse sample-crossfade sample-cut sample-resample sample-peaks
+  sample-centre sample-peak sample-normalise sample-reverse sample-crossfade sample-pingpong sample-pingpong? sample-cut sample-resample sample-peaks
   sample-wav-header sample-write! sample-setting sample-set-setting sample-loop sample-set-loop sample-root)
