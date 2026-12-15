@@ -514,12 +514,15 @@ its file:
 - `(speed HZ)`: the frames a second that sound C-5, Impulse Tracker's
   name for x-tracker's C4.
 - START END after the file: the loop.
+- `(loop pingpong)`: the loop played forwards then backwards, over and
+  over; without it, forwards only.
 - `(sustain START END)` and `(vibrato SPEED DEPTH RATE WAVE)` are kept
   and shown, and not heard: the mixer has no sustain loop and no
   vibrato of a sample's own.
 
 Tab walks the settings and left and right change the one picked, with
-Alt a big step; Space turns a pan, a loop or a sustain loop on or off;
+Alt a big step; Space turns a pan or a sustain loop on or off, and a
+loop on, then there and back (ping-pong), then off;
 Enter types the setting as `:sound set KEY N`.
 
 The sound is edited on Schism Tracker's keys:

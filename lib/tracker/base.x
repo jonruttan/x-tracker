@@ -26,7 +26,7 @@
   config-put! config-problems config-style config-key config-lines config-backup!)
 (import tracker/help help-topics help-topic help-index help-on help-word help-key-actions help-commands)
 (import tracker/sample sample-copy sample-frame sample-amplify sample-invert sample-silence sample-fade sample-mean
-  sample-centre sample-peak sample-normalise sample-reverse sample-crossfade sample-cut sample-resample sample-peaks
+  sample-centre sample-peak sample-normalise sample-reverse sample-crossfade sample-pingpong sample-pingpong? sample-cut sample-resample sample-peaks
   sample-wav-header sample-write! sample-setting sample-set-setting sample-loop sample-set-loop sample-root)
 (import tracker/keys keys-read)
 (import editor/line Line)

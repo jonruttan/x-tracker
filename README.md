@@ -147,7 +147,8 @@ The blocks, on Impulse Tracker's keys:
     V  Y X P        mark from the cursor; copy, cut, paste
     Delete          clear the block marked
 
-F3's samples, on Schism Tracker's keys: Tab walks a sample's settings
+(volume, global volume, pan, C-5 speed, loop, forwards or ping-pong,
+sustain loop, vibrato),
 (volume, global volume, pan, C-5 speed, loop, sustain loop, vibrato),
 left and right change one, and the sound is drawn beneath.
 
