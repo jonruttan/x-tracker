@@ -356,15 +356,18 @@ sample 1 with EE2 on channel 4, then B00, back to place 0's row 0.
 ---
     ((("p1" ("s01-1" "C4/k3" "." "./c0" "." ".") ("s02-2" "." "C5:75" "." "." ".") ("s02-1" "." "." "C#4:50/a3,7" "./a0" ".")) ("p2" ("s01-1" "./h2" ".") ("s02-2" "C5:75" ".") ("s02-1" "C#4:50" ".") ("s01-4" "C4" "."))) "(instrument s02-1 (wave t-02) (detune 13) (release 0) (gain 25))" 6 (("t-01" (('sample "t-01.wav"))) ("t-02" (('sample "t-02.wav" 4 12)))) (8287 16))
 
-### a module's slides are the cents and gains its periods and volumes reach a row, its ticks' effects the cells', a note held into a place struck at its pitch and volume then
+### a module's slides are the cents and gains its periods and volumes reach a row, its vibrato and its ticks' effects the cells', a note held into a place struck at its pitch and volume then
 
-Speed 6 throughout; C-2 (428) is 1200 cents above C-1 and each period's
-cents are between the table's.  Channel 1: 102 to 416, 50 cents; 304
-on to C#2 (404), 50 more; E23 to 407, 12 back; EC2.  Channel 2: C20,
-then A20 to 44, A04 to 20, EB5 to 15, C40 to 64, each a fade of the
-gain over the gain the note has then.  Channel 3: ED3, E93.  Channel
-4: 1FF from A#3 (120) stops at B-3 (113), 100 cents, struck again as B
-at place 1.
+Speed 6 throughout, so a row slides 5 ticks; C-2 (428) is 1200 cents
+above C-1 and each period's cents are between the table's.  Channel 1:
+102 to 418, 42 cents; 304 on to C#2 (404), 58 more; E23 to 407, 12
+back; EC2.  Channel 2: C20, then A20 to 42, A04 to 22, EB5 to 17, C40
+to 64, each a fade of the gain over the gain the note has then.
+Channel 3: ED3, E93, then 448 and 400: 8 x 255 / 128 is 15 periods,
+413 and 443 are 1263 and 1140 cents, 62 either way, and 64 places at 4
+a tick over 5 of a row's 6 ticks is a cycle every 19.  Channel 4: 1FF
+from A#3 (120) stops at B-3 (113), 100 cents, struck again as B at
+place 1.
 
 ```tracker
 (def dir (Str8 append ((fn (_ d) (if (null? d) "/tmp" d)) (Sys getenv "TMPDIR")) "/x-tracker-spec-mod"))
@@ -372,14 +375,14 @@ at place 1.
 (def mod (spec-mod (list (list 4 0 64 0 1)) (list 0 1)
   (list (list (list 0 0 428 1 1 2) (list 2 0 404 0 3 4) (list 3 0 0 0 14 35) (list 4 0 0 0 14 194) (list 5 0 0 0 3 0)
               (list 0 1 428 1 12 32) (list 1 1 0 0 10 32) (list 2 1 0 0 10 4) (list 3 1 0 0 14 181) (list 4 1 0 0 12 64)
-              (list 0 2 428 1 14 211) (list 1 2 0 0 14 147)
+              (list 0 2 428 1 14 211) (list 1 2 0 0 14 147) (list 2 2 0 0 4 72) (list 3 2 0 0 4 0)
               (list 0 3 120 1 1 255) (list 6 3 0 0 13 0))
         (list (list 1 3 0 0 13 0)))
   (list 0 0 64 127 192 128 0 0)))
 (write (song-patterns (first (mod-song mod "fx" dir))))
 ```
 ---
-    (("p1" ("s01-1" "C4/s50" "./s0" "./s50" "./s-12" "./s0/c2" "." ".") ("s01-2" "C4:50" "./f138" "./f45" "./f75" "./f430" "./f100" ".") ("s01-3" "C4/d3" "./r3" "." "." "." "." ".") ("s01-4" "A#5/s100" "./s0" "." "." "." "." ".")) ("p2" ("s01-2" "C4" ".") ("s01-3" "C4" ".") ("s01-4" "B5" ".")))
+    (("p1" ("s01-1" "C4/s42" "./s0" "./s58" "./s-12" "./s0/c2" "." ".") ("s01-2" "C4:50" "./f131" "./f52" "./f78" "./f377" "./f100" ".") ("s01-3" "C4/d3" "./r3" "./v-62,19" "." "./v0,19" "." ".") ("s01-4" "A#5/s100" "./s0" "." "." "." "." ".")) ("p2" ("s01-2" "C4" ".") ("s01-3" "C4" ".") ("s01-4" "B5" ".")))
 
 ### import writes a module's samples beside the song file and their waves into it; what is no module of four channels is refused
 
