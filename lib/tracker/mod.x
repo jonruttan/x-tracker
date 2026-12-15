@@ -51,19 +51,27 @@
 ; volume, its gain; 0 is an arpeggio (/a).
 ;
 ; The slides are the spec's: 1 and 2 add to the period and take from it
-; (it "Adds to the period"), "called as many times as the speed of the
-; song", a row's ticks, no higher than B-3 (113) nor lower than C-1
-; (856); 3 slides the note sounding toward its own note by as much a
-; tick, 300 on at the speed before; E1 and E2 slide once.  A is a volume
-; slide by its upper nibble a tick, or else down by its lower, "called
-; as many times as the speed"; EA and EB slide once; 5 and 6 slide the
-; volume as A does, 5 the tone portamento on with it.  E9 retriggers
-; the note every so many ticks (/r), EC cuts it at its tick (/c) and ED
-; delays it to its tick (/d), each a tick count in the spec.
+; (it "Adds to the period"), no higher than B-3 (113) nor lower than
+; C-1 (856); 3 slides the note sounding toward its own note by as much
+; a tick, 300 on at the speed before; E1 and E2 slide once.  A is a
+; volume slide by its upper nibble a tick, or else down by its lower;
+; EA and EB slide once; 5 and 6 slide the volume as A does, 5 the tone
+; portamento on with it.  E9 retriggers the note every so many ticks
+; (/r), EC cuts it at its tick (/c) and ED delays it to its tick (/d),
+; each a tick count in the spec.
 ;
-; Not read: vibrato (4, 6's) and tremolo (7), the spec giving neither
-; their depth's units nor their waves; the sample offset (9); E3 to E8.
-; A note whose volume is 0 is not faded up, a fade being of its gain.
+; Which ticks, and the vibrato, are FireLight's MOD Player Tutorial's
+; (Brett Paterson, FMODDOC.TXT, updated 16/6/95;
+; https://resources.openmpt.org/resources/FMODDOC.txt): 1, 2, 3 and A
+; do nothing on a row's first tick ("Tick 0 Do nothing"), so a row
+; slides its ticks less one; 4 is a vibrato (/v), 400 the one before and
+; 6 that one with a volume slide (see %md-vibrato), a triangle here
+; where ProTracker's is a sine.
+;
+; Not read: tremolo (7), which swings the volume both ways where the
+; tracker's /t only dips; the sample offset (9); E3 to E8, the vibrato's
+; other waves among them.  A note whose volume is 0 is not faded up, a
+; fade being of its gain.
 
 (module tracker/mod)
 
@@ -224,10 +232,10 @@
 (def %md-gain (fn (_ vol) (int/ (+ (* vol 100) 32) 64)))
 (def %md-gain-text (fn (_ vol) (if (= vol 64) "" (Str8 append ":" (Str8 str (%md-gain vol))))))
 
-; The period after a row of TICKS ticks of note N's effect from P, TO
-; the tone portamento's goal and SPEED its periods a tick: 1 and 2 slide
-; it up and down by the parameter a tick, 3 and 5 toward TO, E1 and E2
-; once by theirs.
+; The period after TICKS ticks, a row's but its first, of note N's
+; effect from P, TO the tone portamento's goal and SPEED its periods a
+; tick: 1 and 2 slide it up and down by the parameter a tick, 3 and 5
+; toward TO, E1 and E2 once by theirs.
 (def %md-pitch
   (fn (_ n p to speed ticks)
     (def e (List ref 2 n))
@@ -242,9 +250,10 @@
            ((if (= e 14) (= sub 2) #f) (%md-clamp %md-bottom %md-top (+ p lo)))
            (#t p))))
 
-; The volume after a row of TICKS ticks of note N's effect from VOL: A,
-; 5 and 6 up by their upper nibble a tick, else down by their lower; EA
-; and EB once by theirs; C, on a row it strikes no note, set.
+; The volume after TICKS ticks, a row's but its first, of note N's
+; effect from VOL: A, 5 and 6 up by their upper nibble a tick, else down
+; by their lower; EA and EB once by theirs; C, on a row it strikes no
+; note, set.
 (def %md-volume
   (fn (_ n vol ticks struck)
     (def e (List ref 2 n))
@@ -257,6 +266,31 @@
            ((if (= e 14) (= hi 11) #f) (%md-clamp 0 64 (- vol lo)))
            ((if (= e 12) (not struck) #f) (%md-min 64 v))
            (#t vol))))
+
+; The tutorial's vibrato: a channel steps its speed through the 64
+; places of a wave each tick but a row's first, the wave ProTracker's
+; sine table of 32, its peak 255, added to the period then taken from
+; it, and the period moves by the depth times the table's value over
+; 128.
+(def %md-wave-places 64)
+(def %md-wave-peak 255)
+(def %md-wave-over 128)
+
+; The vibrato of PARAMETER, its speed and depth, at period P in a row of
+; TICKS ticks, (CENTS CYCLE), nil for none: the cents either way its
+; peak moves P, below 0 as the period rises first, a cycle every so
+; many ticks, to the nearest.
+(def %md-vibrato
+  (fn (_ parameter p ticks)
+    (def x (int>> parameter 4))
+    (def d (int/ (* (int& parameter 15) %md-wave-peak) %md-wave-over))
+    (def cents (int/ (+ (- (%md-pc (- p d)) (%md-pc (+ p d))) 1) 2))
+    (if (if (= x 0) #t (if (< ticks 2) #t (= cents 0))) ()
+      ((fn (_ step) (list (- 0 cents) (if (< step 1) 1 step)))
+       (int/ (+ (* 2 (* %md-wave-places ticks)) (* x (- ticks 1))) (* 2 (* x (- ticks 1))))))))
+
+; A /v of CENTS either way every CYCLE ticks; of 0 cents it ends one.
+(def %md-vibrato-text (fn (_ cents cycle) (Str8 append "/v" (Str8 str cents) "," (Str8 str cycle))))
 
 ; The columns of ROWS: (KEY CELLS) each in the order first heard, KEY
 ; channel x 31 + the sample's index, CELLS a vector of every row's cell.
@@ -295,6 +329,9 @@
     (def bent (chans 0))
     (def slid (chans #f))
     (def faded (chans #f))
+    (def wave (chans 0))
+    (def shaken (chans ""))
+    (def cycle (chans 1))
     (def speed (Vector make 1 %md-speed))
     (def times (Vector make 1 ()))
     (def at! (fn (_ v c x) (Vector set! c x v)))
@@ -303,7 +340,7 @@
       (fn (_ c i k p v)
         (Vector set! i (Str8 append (song-note-name (%md-semi p)) (%md-gain-text v)) (col k))
         (at! per c p) (at! vol c v) (at! heard c (* 100 (%md-gain v)))
-        (at! base c (%md-pc p)) (at! bent c 0) (at! slid c #f) (at! faded c #f) (at! cut c #f)))
+        (at! base c (%md-pc p)) (at! bent c 0) (at! slid c #f) (at! faded c #f) (at! cut c #f) (at! shaken c "")))
     ((fn (self i rs)
        (unless (null? rs)
          (when (= 0 (int% i 256)) (Heap collect))
@@ -342,7 +379,7 @@
                  (when (Vector ref c arp)
                    (put! k1 i "/a0")
                    (Vector set! c #f arp)))
-               (def p (%md-pitch n (Vector ref c per) (Vector ref c goal) (Vector ref c glide) ticks))
+               (def p (%md-pitch n (Vector ref c per) (Vector ref c goal) (Vector ref c glide) (- ticks 1)))
                (at! per c p)
                (def bend (- (- (%md-pc p) (Vector ref c base)) (Vector ref c bent)))
                (if (= bend 0)
@@ -350,8 +387,15 @@
                  (do (put! k1 i (Str8 append "/s" (Str8 str bend)))
                      (at! bent c (+ bend (Vector ref c bent)))
                      (at! slid c #t)))
+               (when (if (= e 4) (< 0 v) #f) (at! wave c v))
+               (def shake (if (if (= e 4) #t (= e 6)) (%md-vibrato (Vector ref c wave) p ticks) ()))
+               (def shake-text (if (null? shake) "" (%md-vibrato-text (first shake) (first (rest shake)))))
+               (unless (str=? shake-text (Vector ref c shaken))
+                 (put! k1 i (if (null? shake) (%md-vibrato-text 0 (Vector ref c cycle)) shake-text))
+                 (unless (null? shake) (at! cycle c (first (rest shake))))
+                 (at! shaken c shake-text))
                (def was-vol (Vector ref c vol))
-               (def now-vol (%md-volume n was-vol ticks struck))
+               (def now-vol (%md-volume n was-vol (- ticks 1) struck))
                (at! vol c now-vol)
                (def was-heard (Vector ref c heard))
                (def want (int/ (+ (* now-vol 10000) 32) 64))

@@ -328,8 +328,12 @@ delay `/h` and an arpeggio `/a`.  A slide (1, 2, E1, E2) and a tone
 portamento (3, 5) move the period as the spec gives them, a row's at
 its end a slide `/s` of the cents between; a volume slide (A, 5, 6, EA,
 EB) and a volume set without a note are a fade `/f`; a retrigger (E9),
-cut (EC) and delay (ED) are `/r`, `/c` and `/d`.  Vibrato and tremolo
-(4, 7) are not read: the spec gives no units for their depth.
+cut (EC) and delay (ED) are `/r`, `/c` and `/d`.  1, 2, 3 and A leave a
+row's first tick alone, and a vibrato (4, and 6 with its volume slide)
+is a `/v` of the depth and cycle FireLight's MOD Player Tutorial
+(FMODDOC.TXT) gives, a triangle here where ProTracker's is a sine.
+Tremolo (7) is not read: it swings the volume both ways, where `/t`
+only dips.
 
     HVSC_BASE=~/C64Music x -l tracker -- import tune.sid -o songs.xon
 
