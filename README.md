@@ -335,6 +335,20 @@ is a `/v` of the depth and cycle FireLight's MOD Player Tutorial
 Tremolo (7) is not read: it swings the volume both ways, where `/t`
 only dips.
 
+A Scream Tracker 3 module (`.s3m`) is read the same way, its layout
+from Scream Tracker's TECH.DOC and its effects from FireLight's S3M
+Player Tutorial.  Its sample channels are read, each sample a WAV file
+at its C2Spd, C-4 being C4 here, and a marker in its orders is skipped.
+A volume slide (D, with K and L) is a fade, DxF and DFy once and the
+rest on every tick but a row's first, or on every tick under the 3.00
+volume slides flag; a portamento (E, F, with their fine and extra fine
+forms) and a tone portamento (G, L) are slides; a vibrato (H, U, K) is
+a `/v`; an arpeggio (J), retrigger (Q), cut (SC), delay (SD) and
+pattern delay (SE) are `/a`, `/r`, `/c`, `/d` and `/h`.  An effect's 00
+is the one before.  Not read: AdLib instruments, the pan, the global
+volume past the header's, tremolo (R), tremor (I), a retrigger's volume
+change, the sample offset (O), the pattern loop (SB) and S1 to S4.
+
     HVSC_BASE=~/C64Music x -l tracker -- import tune.sid -o songs.xon
 
 Both cut the song into patterns, each written once and named again in
