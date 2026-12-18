@@ -166,6 +166,7 @@ left and right change one, and the sound is drawn beneath.
     Alt-D  Alt-P    drop the sample, its file kept; copy it to NAME-2.wav
     Alt-Up Alt-Down move the sample in the list
     Alt-R           give the instruments that play it another sample
+    Alt-S  Alt-X    trade places in the list with another; trade sounds
     Alt-F9 Alt-F10  mute, solo the instruments that play the sample
 
 The mouse, as in Schism Tracker: a click moves the cursor to a cell, a
@@ -222,6 +223,8 @@ text is:
                                       save
     :replace-sample NAME              the instruments that play the sample
                                       picked play NAME
+    :swap-sample NAME                 it and NAME trade places in the list
+    :exchange-sample NAME             it and NAME trade sounds
     :open FILE                        edit another file
     :new                              a new file of one empty song
     :amplify PCT                      the block's gains taken up or down
