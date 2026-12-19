@@ -307,7 +307,7 @@ function keys, over x-tracker's own song.
 ---
     (('command . "render songs/tune.wav") ('command . "render songs.d/tune.wav") ('command . "render t.wav"))
 
-### Alt-F1 to Alt-F8 mute a channel on any page; ctrl-l opens, ctrl-w types the write, ctrl-n is a new song
+### Alt-F1 to Alt-F8 mute a channel on any page; ctrl-w types the write, ctrl-n is a new song
 
 ```tracker
 (def parsed (file-parse "(song \"s\" (bpm 240) (rows 4)\n  (instrument a (wave sine))\n  (instrument b (wave sine))\n  (pattern p (a \"C4 . E4 .\") (b \"C3 . . .\"))\n  (order p))"))
@@ -316,15 +316,13 @@ function keys, over x-tracker's own song.
 (def was-muted (said (list 'f3 'alt-f2)))
 (def was-heard (said (list 'alt-f2)))
 (def no-chan (said (list 'alt-f3)))
-(spec-keys! st (list 'escape 'clear))
-(def opening (Vector ref 12 st))
 (spec-keys! st (list 'escape 'kill-word))
 (def writing (Vector ref 12 st))
 (spec-keys! st (list 'escape ":" 'ctrl-n))
 (def in-line (list (pair? (Vector ref 12 st)) (song-name (edit-song st))))
 (def warning (said (list 'escape "q" 'ctrl-n)))
 (def fresh (said (list 'ctrl-n)))
-(write (list was-muted was-heard no-chan opening writing in-line warning (list fresh (song-name (edit-song st)) (Vector ref 1 st))))
+(write (list was-muted was-heard no-chan writing in-line warning (list fresh (song-name (edit-song st)) (Vector ref 1 st))))
 ```
 ---
-    ("Channel 1 muted." "Channel 1 heard again." "The pattern has no channel 2." ('command . "open ") ('command . "w songs/t.xon") (#t "s") "The song has changed: :w writes it, :new again leaves it." ("A new song: :w FILE writes it." "untitled" ()))
+    ("Channel 1 muted." "Channel 1 heard again." "The pattern has no channel 2." ('command . "w songs/t.xon") (#t "s") "The song has changed: :w writes it, :new again leaves it." ("A new song: :w FILE writes it." "untitled" ()))

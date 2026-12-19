@@ -33,7 +33,7 @@
         (list (list (lit page-order)) "F11 Alt-6" "the order list: L on a first place and L on a last loops them; L again stops")
         (list (list (lit page-song)) "F12 Alt-7" "the song's settings, its names and its effects: Enter edits one, Delete drops it")
         (list () ":page NAME" "the page named, or the one its name starts with: :page o the order")
-        (list () "F9 ctrl-l" "open a file, as :open")
+        (list () "F9 ctrl-l" "the folder's folders and song files: Enter opens one, as :open, or goes into a folder; Escape closes")
         (list () "F10 ctrl-s" "write the file, as :w")
         (list () "ctrl-w" "write it under a name typed: :w and the file's name, to change")
         (list () "ctrl-n" "a new file of one empty song, as :new")

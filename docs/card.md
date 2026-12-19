@@ -183,7 +183,7 @@ x -l tracker -- help /v | head -1 -> cell effect  /vD,P
 |----------------------------|----------------------------------------------|
 | `F1` `F2` `F3` `F4`        | help; the pattern; samples; instruments      |
 | `F11` `F12`                | the order list; the song's settings and names |
-| `F9` or `ctrl-l`           | open a file                                  |
+| `F9` or `ctrl-l`           | list the folder's song files, to open one    |
 | `F10` or `ctrl-s`, `ctrl-w` | write the file; under a name typed          |
 | `ctrl-n`                   | a new file of one empty song                 |
 | `F5`                       | play, and show what plays                    |

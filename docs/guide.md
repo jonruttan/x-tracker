@@ -462,7 +462,13 @@ the order, and the settings file binds other keys to them,
   stops, and Shift-F8 pauses and plays on from where it stopped.
   Ctrl-F6 plays the pattern from the cursor's row.  Ctrl-F7 marks the
   cursor's row for F7, and at the mark takes it away.
-- F9 or ctrl-l opens another file, as `:open FILE`; F10 or ctrl-s writes, as
+- F9 or ctrl-l lists the folder of the file edited, as Schism Tracker's
+  load page does: the folder above first, then its folders, then its
+  `.xon` song files, each by name, names starting with a dot left out.
+  Up, down, PgUp, PgDn, Home and End move the cursor, which starts on
+  the file edited.  Enter on a folder lists it, and on a file opens it,
+  as `:open FILE` does; Escape closes the list.  A click opens the entry
+  under it, and the wheel moves the cursor.  F10 or ctrl-s writes, as
   `:w`; Shift-F10 types `:render FILE`, the file's name with `.wav`;
   ctrl-q quits, as `:q`.  ctrl-w types `:w` and the file's name, to write
   it under another; ctrl-n starts a new file of one empty song, as
