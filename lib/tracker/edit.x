@@ -46,13 +46,16 @@
 (import tracker/sample sample-copy sample-crossfade sample-pingpong? sample-cut sample-resample sample-reverse sample-invert sample-centre sample-normalise
   sample-amplify sample-silence sample-fade sample-peak sample-write! sample-setting sample-set-setting sample-loop sample-set-loop)
 (import tracker/help help-index help-topic help-topics help-on)
+(import tracker/load load-dir load-entries)
+(import tui/menu Menu)
+(import x/type/path)
 (import tracker/cell cell-parts cell-join cell-note?)
 (import editor/line Line)
 (import editor/history History)
 (import tracker/field history-keep history-kind)
 (import tracker/config config-default config-set-text! config-get config-put! config-style config-key config-lines
   config-backup!)
-(import tracker/state %blanks %pad %doc %path %song %pattern %at %row %chan %top %left %octave %step %msg %input %undo %redo %player %quit %help %warned %heard %follow %pick %stale %borrowed %config %order-at %mark %clip %loop-at %browse %page %field %digit %mark-end %inst-at %env-at %env-held %setting-at %sample-at %sample-field %sample-cache %sample-peaks %paused %targets %drag %input-at %midi-held %order-loop %order-loop-at %history %history-path %prop-at %play-mark %slots %get %put! %max %min %same? %num edit-song edit-doc edit-quit? edit-message edit-message! edit-player edit-place %channels %rows %block %style %target! %browse-hint )
+(import tracker/state %blanks %pad %doc %path %song %pattern %at %row %chan %top %left %octave %step %msg %input %undo %redo %player %quit %help %warned %heard %follow %pick %stale %borrowed %config %order-at %mark %clip %loop-at %browse %page %field %digit %mark-end %inst-at %env-at %env-held %setting-at %sample-at %sample-field %sample-cache %sample-peaks %paused %targets %drag %input-at %midi-held %order-loop %order-loop-at %history %history-path %prop-at %play-mark %files %slots %get %put! %max %min %same? %num edit-song edit-doc edit-quit? edit-message edit-message! edit-player edit-place %channels %rows %block %style %target! %browse-hint )
 
 
 ; The pattern to edit in song S: the first of its order, or its first
@@ -1278,7 +1281,8 @@
       ((eq? key (lit shift-f10)) (do (%render-key! st) #t))
       ((eq? key (lit f8)) (do (%stop! st) #t))
       ((if (eq? key (lit ctrl-s)) #t (eq? key (lit f10))) (do (%write! st ()) #t))
-      ((if (eq? key (lit f9)) #t (eq? key (lit clear))) (do (%put! st %input (pair (lit command) "open ")) #t))
+      ((if (eq? key (lit f9)) #t (eq? key (lit clear)))
+        (do (%files-open! st (load-dir (%get st %path)) (if (null? (%get st %path)) () (Path basename (%get st %path)))) #t))
       ((eq? key (lit kill-word)) (do (%put! st %input (pair (lit command) (Str8 append "w " (if (null? (%get st %path)) "" (%get st %path))))) #t))
       ((eq? key (lit ctrl-n)) (do (%new-cmd! st) #t))
       ((eq? key (lit ctrl-q)) (do (%quit! st #f) #t))
@@ -2536,6 +2540,9 @@
     (%put! st %drag ())
     (match
       ((null? t) ())
+      ((eq? kind (lit files))
+        ((fn (_ f i) (when (< i (List ref 3 f)) (do (Menu go! (List ref 1 f) i (List ref 2 f)) (%files-key! st (lit enter)))))
+         (%get st %files) (+ (%t-data t) (- y (%t-top t)))))
       ((eq? kind (lit panel))
         ((fn (_ d)
            (def i (+ (List ref 2 d) (+ (* (int/ x (List ref 1 d)) (first d)) (- y (%t-top t)))))
@@ -2610,8 +2617,9 @@
     (def three (fn (_ f) (f) (f) (f)))
     (match
       ((not (List includes? button (list (lit up) (lit down)))) ())
-      ((null? (%get st %pick)) 
+      ((null? (%get st %pick))
         (match
+          ((not (null? (%get st %files))) (three (fn (_) (%files-key! st (if up (lit up) (lit down))))))
           ((not (null? (%get st %browse))) (three (fn (_) (%browse-key! st (if up (lit up) (lit down))))))
           ((null? t) ())
           ((eq? kind (lit grid)) (%put! st %row (%max 0 (%min (- (%rows st) 1) (+ (%get st %row) (if up -3 3))))))
@@ -2724,13 +2732,14 @@
 (def edit-key!
   (fn (_ st pressed)
     ; Ctrl-N is down in a line typed and in a list, as Term key reads it.
-    (def listed (if (null? (%get st %input)) (if (null? (%get st %pick)) (not (null? (%get st %browse))) #t) #t))
+    (def listed (if (null? (%get st %input)) (if (null? (%get st %pick)) (if (null? (%get st %files)) (not (null? (%get st %browse))) #t) #t) #t))
     (def typed (if (if (eq? pressed (lit ctrl-n)) listed #f) (lit down) pressed))
     (def key (match ((pair? typed) typed) ((null? (%get st %input)) (config-key (%get st %config) typed)) (#t typed)))
     (match
       ((null? key) ())
       ((pair? key) (match ((eq? (first key) (lit mouse)) (%mouse! st key)) ((eq? (first key) (lit midi)) (%midi! st key)) (#t ())))
       ((not (null? (%get st %input))) (%input-key! st key))
+      ((not (null? (%get st %files))) (%files-key! st key))
       ((not (null? (%get st %pick))) (%pick-key! st key))
       ((not (null? (%get st %browse))) (%browse-key! st key))
       ((%get st %help) (%put! st %help #f))
@@ -2925,6 +2934,45 @@
       ((eq? key (lit end)) (%put! st %pick (- n 1)))
       ((eq? key (lit enter)) ((fn (_ i) (close!) (%go-song! st i) (edit-message! st "")) (%get st %pick)))
       (#t (close!)))))
+
+; --- F9: the folders and song files --------------------------------------------
+
+(def %files-hint "up, down: pick   Enter: open the file, or go into the folder   Escape: close")
+
+; F9 and ctrl-l: DIR's folders and song files (tracker/load) listed in a
+; menu (tui/menu), the cursor on the entry labelled NAME, or the first.
+; A folder that cannot be listed is said, and the list stays as it was.
+(def %files-open!
+  (fn (_ st dir name)
+    (%try! st "the folder cannot be listed"
+      (fn (_)
+        (def entries (load-entries dir))
+        (def rows (if (null? (%get st %files)) 1 (List ref 2 (%get st %files))))
+        (def m (Menu make entries 0))
+        ((fn (_ i) (Menu go! m (if (null? i) 0 i) rows)) (List index-of name (List map (fn (_ e) (first e)) entries)))
+        (%put! st %files (list dir m rows (List length entries)))
+        (edit-message! st %files-hint)
+        ()))))
+
+(def %files-close! (fn (_ st) (do (%put! st %files ()) (edit-message! st ""))))
+
+; A key while F9 lists a folder, as tui/menu takes it: Enter on a folder
+; lists it, the folder left under the cursor when it is the one above;
+; Enter on a file opens it, as :open does, and the list closes once it
+; is open; Escape closes the list.
+(def %files-key!
+  (fn (_ st key)
+    (def f (%get st %files))
+    (def got (Menu key (List ref 1 f) key (List ref 2 f)))
+    (match
+      ((null? got) ())
+      ((eq? got (lit cancel)) (%files-close! st))
+      ((eq? (first got) (lit up)) (%files-open! st (rest got) (Str8 append (Path basename (first f)) "/")))
+      ((eq? (first got) (lit dir)) (%files-open! st (rest got) ()))
+      (#t (do (%open-cmd! st (list (rest got)))
+              (when (%same-path? (%get st %path) (rest got)) (do (%put! st %files ()) ())))))))
+
+(def %same-path? (fn (_ a b) (if (null? a) #f (str=? a b))))
 
 
 (provide tracker/edit edit-make edit-feed! edit-settle! edit-tick! edit-key! edit-history-open!
