@@ -22,9 +22,11 @@
 (import tracker/sample sample-peaks sample-setting sample-loop)
 (import tracker/player player-edited)
 (import tracker/file file-songs file-changed?)
+(import tui/menu Menu)
+(import tui/tile Tile)
 (import tracker/player player-playing? player-mode player-loop player-tension player-pace player-volume
   player-hears? player-soloed? player-muted? player-voices player-spectrum player-spectrum-most)
-(import tracker/state %blanks %pad %doc %path %song %pattern %at %row %chan %top %left %octave %step %msg %input %undo %redo %player %quit %help %warned %heard %follow %pick %stale %borrowed %config %order-at %mark %clip %loop-at %browse %page %field %digit %mark-end %inst-at %env-at %env-held %setting-at %sample-at %sample-field %sample-cache %sample-peaks %paused %targets %drag %input-at %midi-held %order-loop %order-loop-at %history %history-path %prop-at %slots %get %put! %max %min %same? %num edit-song edit-doc edit-quit? edit-message edit-message! edit-player edit-place %channels %rows %block %style %target! %browse-hint )
+(import tracker/state %blanks %pad %doc %path %song %pattern %at %row %chan %top %left %octave %step %msg %input %undo %redo %player %quit %help %warned %heard %follow %pick %stale %borrowed %config %order-at %mark %clip %loop-at %browse %page %field %digit %mark-end %inst-at %env-at %env-held %setting-at %sample-at %sample-field %sample-cache %sample-peaks %paused %targets %drag %input-at %midi-held %order-loop %order-loop-at %history %history-path %prop-at %files %slots %get %put! %max %min %same? %num edit-song edit-doc edit-quit? edit-message edit-message! edit-player edit-place %channels %rows %block %style %target! %browse-hint )
 
 ; TEXT put on SCREEN, COLS wide, at ROW and COL; nothing when COL is
 ; past its right edge.  x/tui/screen's put keeps to the rows but not to
@@ -701,6 +703,22 @@
                         (if (= r row) (%style st (lit heading)) 0))))
                   (List range 0 (- thigh 1)))))))))
 
+; F9's list from row TOP, HIGH rows: the folder on the first, in the
+; heading's colour, and its entries beneath as tui/menu draws them, the
+; rows they are drawn on kept for the keys, each row a target of the
+; mouse.
+(def %draw-files!
+  (fn (_ st screen top high)
+    (def f (%get st %files))
+    (def m (List ref 1 f))
+    (def rows (%max 1 (- high 1)))
+    (def cols (Screen cols screen))
+    (Menu go! m (Menu cursor m) rows)
+    (%put! st %files (list (first f) m rows (List ref 3 f)))
+    (Screen put screen top 0 (Str8 append "Load  " (first f)) (%style st (lit heading)))
+    (%target! st (lit files) (+ top 1) (+ (+ top 1) rows) 0 cols (Menu top m))
+    (Tile draw (Menu tile m cols rows) screen (+ top 1) 0)))
+
 ; The pages, a row of their keys and names from column 1 of ROW, COLS
 ; wide: "F11/Alt-6 Order", or "F11 Order" where the row of those is
 ; wider than the screen; the page shown in the heading's colour, each a
@@ -734,10 +752,12 @@
     (%put! st %targets ())
     (Screen put screen 1 0 (%order-line st cols) 0)
     (%draw-order-loop! st screen)
-    (if (if (%get st %help) #t (not (null? (%get st %browse))))
-      (%target! st (lit help) 2 rows 0 cols ())
-      (%draw-pages! st screen 2 cols))
     (match
+      ((not (null? (%get st %files))) ())
+      ((if (%get st %help) #t (not (null? (%get st %browse)))) (%target! st (lit help) 2 rows 0 cols ()))
+      (#t (%draw-pages! st screen 2 cols)))
+    (match
+      ((not (null? (%get st %files))) (%draw-files! st screen 2 (- rows 3)))
       ((not (null? (%get st %browse))) (%draw-page! st screen (%get st %help) (rest (%get st %browse)) 2 (- rows 3)))
       ; A list with nothing picked in it, too wide for the screen, pages
       ; as the help does.
