@@ -125,6 +125,8 @@
         (list () "Alt-P" "copy the sample, its sound written to NAME-2.wav beside its file")
         (list () "Alt-Up Alt-Down" "move the sample up, down the list")
         (list () "Alt-R" "the song's instruments that play it given another, :replace-sample NAME")
+        (list () "Alt-S" "trade places in the list with another, :swap-sample NAME; the song is heard as before")
+        (list () "Alt-X" "trade sounds with another, :exchange-sample NAME: what played one plays the other's")
         (list () "Alt-F9 Alt-F10" "mute the instruments that play the sample, solo them; again to undo")
         (list () "ctrl-z ctrl-y" "undo, redo an edit of the sound, in the one history")
         "A MIDI keyboard (midi on)"
@@ -202,6 +204,8 @@
               "  fade-in fade-out cut crop cut-before cut-after resize N stretch N resample N crossfade N; save, undo;"
               "  :sound set KEY N sets a setting. FROM TO are frames: else the loop for silence, fades and cuts, else all")
         (list "replace-sample" ":replace-sample NAME" "the song's instruments that play the sample picked on F3 play the sample NAME")
+        (list "swap-sample" ":swap-sample NAME" "the sample picked on F3 and the sample NAME trade places in the list; the song is heard as before")
+        (list "exchange-sample" ":exchange-sample NAME" "the sample picked on F3 and the sample NAME trade sounds: each name stays, and plays the other's")
         "Playing"
         (list "tension" ":tension N" "the tension heard, 0-100: the tension layer in, the calm out, the tempo up")
         (list "pace" ":pace N" "the pace, 10-400 percent: the whole song slower or faster")

@@ -760,6 +760,8 @@
       ((str=? cmd "sample") (%sample-cmd! st args))
       ((str=? cmd "sound") (%sound-cmd! st args))
       ((str=? cmd "replace-sample") (%replace-sample-cmd! st args))
+      ((str=? cmd "swap-sample") (%swap-sample-cmd! st args #f))
+      ((str=? cmd "exchange-sample") (%swap-sample-cmd! st args #t))
       ((str=? cmd "open") (%open-cmd! st args))
       ((str=? cmd "new") (%new-cmd! st))
       ((str=? cmd "amplify")
@@ -2101,6 +2103,33 @@
            (#t (do (%change! st (song-replace-wave (edit-song st) name (first args)))
                    (edit-message! st (Str8 append "In place of " name ", " (first args) " is played by " (Str8 join ", " players) ".")))))))
 
+; :swap-sample NAME, :exchange-sample NAME: the sample picked and the
+; sample NAME trade places in the list, the song heard as before; or,
+; EXCHANGE, trade sounds, each name where it was and whatever played one
+; playing the other's.
+(def %swap-sample-cmd!
+  (fn (_ st args exchange)
+    (def w (%picked-sample st))
+    (def name (if (null? w) () (%wave-name w)))
+    (def other (if (= (List length args) 1) (%sample-named st (str->sym (first args))) ()))
+    (def doc (%get st %doc))
+    (match ((null? w) (edit-message! st "No sample: F3, then Insert reads one."))
+           ((not (= (List length args) 1))
+             (edit-message! st (if exchange ":exchange-sample NAME, another sample, to trade sounds with this one"
+                                 ":swap-sample NAME, another sample, to trade places in the list with this one")))
+           ((null? other) (edit-message! st (Str8 append "No sample " (first args) ": F3 lists them.")))
+           ((str=? (first args) name) (edit-message! st (Str8 append "That is " name " itself.")))
+           (exchange
+             (do (%doc-change! st (file-set-wave (file-set-wave doc name (rest (rest other))) (first args) (rest (rest w))))
+                 (%put! st %sample-peaks ())
+                 (edit-message! st (Str8 append name " and " (first args) " have traded sounds: what played one plays the other's."))))
+           ((not (if (file-wave-beside? doc name) (file-wave-beside? doc (first args)) #f))
+             (edit-message! st "Only samples made beside the songs move: one made in an instrument stays with it."))
+           (#t (do (%doc-change! st (file-swap-waves doc name (first args)))
+                   (%put! st %sample-at (List find-index (fn (_ x) (str=? (%wave-name x) name)) (%samples st)))
+                   (%put! st %sample-peaks ())
+                   (edit-message! st (Str8 append name " and " (first args) " have traded places; the song is heard as before.")))))))
+
 ; Alt-F9, Alt-F10: the instruments of the song that play sample W muted
 ; or soloed together; again, heard as before.
 (def %hush-sample!
@@ -2154,6 +2183,8 @@
       ((eq? key (lit alt-up)) (%move-sample! st w -1))
       ((eq? key (lit alt-down)) (%move-sample! st w 1))
       ((eq? key (lit alt-r)) (typed "replace-sample "))
+      ((eq? key (lit alt-s)) (typed "swap-sample "))
+      ((eq? key (lit alt-x)) (typed "exchange-sample "))
       ((eq? key (lit alt-v)) (%crossfade-key! st w))
       ((eq? key (lit alt-f9)) (%hush-sample! st w #f))
       ((eq? key (lit alt-f10)) (%hush-sample! st w #t))

@@ -549,6 +549,10 @@ The list is edited on Schism Tracker's keys too:
     Alt-Up Alt-Down  move it up, down the list
     Alt-R  `:replace-sample NAME`: the song's instruments that play it
            play NAME instead
+    Alt-S  `:swap-sample NAME`: it and NAME trade places in the list;
+           the song is heard as before
+    Alt-X  `:exchange-sample NAME`: it and NAME trade sounds, each name
+           where it was, and what played one plays the other's
     Alt-F9 Alt-F10  mute, solo the instruments that play it
 
 `:sound OP [N] [FROM TO]` does those and the edits with no key:
