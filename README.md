@@ -80,10 +80,12 @@ Notes are typed on two rows of the keyboard as on a piano's keys:
 and heard as they are typed.  The function keys go to the pages:
 
     F1 help   F2 pattern   F3 samples   F4 instruments, their props and envelopes
-    F11 order list   F12 song settings and names   F9 open   F10 ctrl-s write
+    F11 order list   F12 song settings and names   F9 ctrl-l load a file
+    F10 ctrl-s write   ctrl-w write under a name   ctrl-n a new song
     F5 play, and what plays   F6 the pattern   F7 from the mark or row   F8 stop
     Ctrl-F5 play   Ctrl-F6 the pattern from the row   Ctrl-F7 the mark
     Shift-F8 pause   Shift-F10 render to WAV   ctrl-q quit
+    Alt-F1 to Alt-F8 mute channels 0 to 7
 
 A desktop may take an F-key for itself (F11 on macOS): Alt and the
 page's place in the row of pages goes there too, Alt-1 help to Alt-7
@@ -164,6 +166,7 @@ left and right change one, and the sound is drawn beneath.
     Alt-D  Alt-P    drop the sample, its file kept; copy it to NAME-2.wav
     Alt-Up Alt-Down move the sample in the list
     Alt-R           give the instruments that play it another sample
+    Alt-S  Alt-X    trade places in the list with another; trade sounds
     Alt-F9 Alt-F10  mute, solo the instruments that play the sample
 
 The mouse, as in Schism Tracker: a click moves the cursor to a cell, a
@@ -220,7 +223,10 @@ text is:
                                       save
     :replace-sample NAME              the instruments that play the sample
                                       picked play NAME
+    :swap-sample NAME                 it and NAME trade places in the list
+    :exchange-sample NAME             it and NAME trade sounds
     :open FILE                        edit another file
+    :new                              a new file of one empty song
     :amplify PCT                      the block's gains taken up or down
     :effects                          list the effects over the whole mix
     :effect (NAME N ...)              add one: echo reverb phase chorus

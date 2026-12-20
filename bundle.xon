@@ -15,6 +15,10 @@
 ; MP3 by its first bytes (x-lib-audio#5).
 (requires-bundle "audio" "v0.1.0" "jonruttan/x-lib-audio")
 
+; v0.2.0: tui/menu's Menu and tui/tile's Tile, F9's list of folders and song
+; files (x-lib-tui#3).
+(requires-bundle "tui" "v0.2.0" "jonruttan/x-lib-tui")
+
 ; v0.60.0: the bundle shape (x-lang#1420), lib/tracker/ and the entry
 ; tracker/run; (Bundle root "tracker") in place of %lang-root (x-lang#1421);
 ; a program's definitions shadow the library's (x-lang#1406); and
@@ -30,6 +34,6 @@
 ; and rows placed tick by tick at v0.64.0's speed (x-lang#1502, #1535).
 ; v0.68.0: a song's convolve over the mixer (x-lang#1565), the render
 ; speed fix (x-lang#1558), a held note's cost one row, and Wav encode.
-(requires-release "v0.69.0")
+(requires-release "v0.71.0")
 
 (entry run)

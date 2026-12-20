@@ -462,9 +462,19 @@ the order, and the settings file binds other keys to them,
   stops, and Shift-F8 pauses and plays on from where it stopped.
   Ctrl-F6 plays the pattern from the cursor's row.  Ctrl-F7 marks the
   cursor's row for F7, and at the mark takes it away.
-- F9 opens another file, as `:open FILE`; F10 or ctrl-s writes, as
+- F9 or ctrl-l lists the folder of the file edited, as Schism Tracker's
+  load page does: the folder above first, then its folders, then its
+  `.xon` song files, each by name, names starting with a dot left out.
+  Up, down, PgUp, PgDn, Home and End move the cursor, which starts on
+  the file edited.  Enter on a folder lists it, and on a file opens it,
+  as `:open FILE` does; Escape closes the list.  A click opens the entry
+  under it, and the wheel moves the cursor.  F10 or ctrl-s writes, as
   `:w`; Shift-F10 types `:render FILE`, the file's name with `.wav`;
-  ctrl-q quits, as `:q`.
+  ctrl-q quits, as `:q`.  ctrl-w types `:w` and the file's name, to write
+  it under another; ctrl-n starts a new file of one empty song, as
+  `:new`, and asks twice when the song has changes not written.
+- Alt-F1 to Alt-F8 mute channels 0 to 7 from any page, and again hear
+  them.
 
 ### The mouse
 
@@ -545,6 +555,10 @@ The list is edited on Schism Tracker's keys too:
     Alt-Up Alt-Down  move it up, down the list
     Alt-R  `:replace-sample NAME`: the song's instruments that play it
            play NAME instead
+    Alt-S  `:swap-sample NAME`: it and NAME trade places in the list;
+           the song is heard as before
+    Alt-X  `:exchange-sample NAME`: it and NAME trade sounds, each name
+           where it was, and what played one plays the other's
     Alt-F9 Alt-F10  mute, solo the instruments that play it
 
 `:sound OP [N] [FROM TO]` does those and the edits with no key:

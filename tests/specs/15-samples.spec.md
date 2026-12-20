@@ -309,3 +309,25 @@ writes nothing and says so.
 ```
 ---
     (("Sample e muted: a, b." (#t #t #f) #f) ("Sample e soloed: a, b." (#f #f #f) (#t #t #f)))
+
+### Alt-S trades two samples' places in the list, Alt-X their sounds
+
+```tracker
+(def dir (Str8 append ((fn (_ d) (if (null? d) "/tmp" d)) (Sys getenv "TMPDIR")) "/x-tracker-spec-trade"))
+(unless (File exists? dir) (File mkdir dir))
+(sample-write! (first (Bytes of-hex "0010ff7f0080fe00")) 4 8000 (Str8 append dir "/e.wav"))
+(sample-write! (first (Bytes of-hex "00100020")) 2 8000 (Str8 append dir "/f.wav"))
+(def st (edit-make (file-parse "(wave e (sample \"e.wav\" 1 3))\n(wave f (sample \"f.wav\"))\n(song \"t\" (instrument a (wave e)) (instrument b (wave f)) (pattern p (a \"C4\")) (order p))") (Str8 append dir "/t.xon") ()))
+(def names (fn (_) (List map (fn (_ w) (symbol->str (List ref 1 w))) (file-waves (edit-doc st)))))
+(def sound-of (fn (_ n) (List ref 2 (file-wave (edit-doc st) n))))
+(spec-keys! st (list 'f3 'alt-s "f" 'enter))
+(def places (list (edit-message st) (names) (Vector ref 38 st)))
+(spec-keys! st (list 'alt-x "f" 'enter))
+(def sounds (list (edit-message st) (names) (sound-of "e") (sound-of "f")))
+(spec-keys! st (list 'alt-x "e" 'enter))
+(def itself (edit-message st))
+(spec-keys! st (list 'alt-s "g" 'enter))
+(write (list places sounds itself (edit-message st)))
+```
+---
+    (("e and f have traded places; the song is heard as before." ("f" "e") 1) ("e and f have traded sounds: what played one plays the other's." ("f" "e") ('sample "f.wav") ('sample "e.wav" 1 3)) "That is e itself." "No sample g: F3 lists them.")

@@ -33,8 +33,10 @@
         (list (list (lit page-order)) "F11 Alt-6" "the order list: L on a first place and L on a last loops them; L again stops")
         (list (list (lit page-song)) "F12 Alt-7" "the song's settings, its names and its effects: Enter edits one, Delete drops it")
         (list () ":page NAME" "the page named, or the one its name starts with: :page o the order")
-        (list () "F9" "open a file, as :open")
+        (list () "F9 ctrl-l" "the folder's folders and song files: Enter opens one, as :open, or goes into a folder; Escape closes")
         (list () "F10 ctrl-s" "write the file, as :w")
+        (list () "ctrl-w" "write it under a name typed: :w and the file's name, to change")
+        (list () "ctrl-n" "a new file of one empty song, as :new")
         (list () "Shift-F10" "render the song to a WAV file: :render FILE typed, the file's name with .wav")
         (list () "Escape" "on a page, back to the pattern")
         "Notes"
@@ -93,6 +95,7 @@
         (list (list (lit play-here)) "G" "play the song from the cursor's row")
         (list (list (lit loop)) "L" "loop rows: L on the first, L on the last; L again stops")
         (list (list (lit mute-channel) (lit solo-channel)) "M S  Alt-F9 Alt-F10" "mute the channel, solo it; again to undo")
+        (list () "Alt-F1 to Alt-F8" "mute channel 0 to 7, on any page; again to undo")
         (list (list (lit mute-instrument) (lit solo-instrument)) "H A" "mute the channel's instrument, solo it")
         (list (list (lit tension-down) (lit tension-up)) "; '" "the tension down, up: the tension layer and tempo")
         (list (list (lit pace-down) (lit pace-up)) "_ +" "the pace down, up: the whole song slower, faster")
@@ -122,6 +125,8 @@
         (list () "Alt-P" "copy the sample, its sound written to NAME-2.wav beside its file")
         (list () "Alt-Up Alt-Down" "move the sample up, down the list")
         (list () "Alt-R" "the song's instruments that play it given another, :replace-sample NAME")
+        (list () "Alt-S" "trade places in the list with another, :swap-sample NAME; the song is heard as before")
+        (list () "Alt-X" "trade sounds with another, :exchange-sample NAME: what played one plays the other's")
         (list () "Alt-F9 Alt-F10" "mute the instruments that play the sample, solo them; again to undo")
         (list () "ctrl-z ctrl-y" "undo, redo an edit of the sound, in the one history")
         "A MIDI keyboard (midi on)"
@@ -154,6 +159,7 @@
         (list "wq" ":wq [FILE]  :x [FILE]" "write, then quit")
         (list "x" ":x [FILE]" "write, then quit, as :wq")
         (list "open" ":open FILE" "edit FILE in place of this file; refused once while there are changes not written")
+        (list "new" ":new" "a new file of one empty song, with no name; refused once while there are changes not written")
         "Songs"
         (list "song" ":song [NAME]" "edit the song NAME, made if new; alone, pick one from a list")
         (list "rename" ":rename NAME" "rename the song")
@@ -198,6 +204,8 @@
               "  fade-in fade-out cut crop cut-before cut-after resize N stretch N resample N crossfade N; save, undo;"
               "  :sound set KEY N sets a setting. FROM TO are frames: else the loop for silence, fades and cuts, else all")
         (list "replace-sample" ":replace-sample NAME" "the song's instruments that play the sample picked on F3 play the sample NAME")
+        (list "swap-sample" ":swap-sample NAME" "the sample picked on F3 and the sample NAME trade places in the list; the song is heard as before")
+        (list "exchange-sample" ":exchange-sample NAME" "the sample picked on F3 and the sample NAME trade sounds: each name stays, and plays the other's")
         "Playing"
         (list "tension" ":tension N" "the tension heard, 0-100: the tension layer in, the calm out, the tempo up")
         (list "pace" ":pace N" "the pace, 10-400 percent: the whole song slower or faster")

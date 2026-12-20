@@ -52,6 +52,9 @@
 ; A pattern node as (NAME CHANNELS).
 (def %sg-pattern
   (fn (_ n)
+    ; A song is hundreds of patterns of thousands of cells: what reading
+    ; the one before left is collected here.
+    (Heap collect)
     (def parts (node-parts n))
     (when (null? (rest parts)) (%sg-fail "a pattern has no name"))
     (list (%sg-word (List ref 1 parts) "a pattern's name")

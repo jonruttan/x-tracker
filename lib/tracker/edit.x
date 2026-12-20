@@ -46,13 +46,16 @@
 (import tracker/sample sample-copy sample-crossfade sample-pingpong? sample-cut sample-resample sample-reverse sample-invert sample-centre sample-normalise
   sample-amplify sample-silence sample-fade sample-peak sample-write! sample-setting sample-set-setting sample-loop sample-set-loop)
 (import tracker/help help-index help-topic help-topics help-on)
+(import tracker/load load-dir load-entries)
+(import tui/menu Menu)
+(import x/type/path)
 (import tracker/cell cell-parts cell-join cell-note?)
 (import editor/line Line)
 (import editor/history History)
 (import tracker/field history-keep history-kind)
 (import tracker/config config-default config-set-text! config-get config-put! config-style config-key config-lines
   config-backup!)
-(import tracker/state %blanks %pad %doc %path %song %pattern %at %row %chan %top %left %octave %step %msg %input %undo %redo %player %quit %help %warned %heard %follow %pick %stale %borrowed %config %order-at %mark %clip %loop-at %browse %page %field %digit %mark-end %inst-at %env-at %env-held %setting-at %sample-at %sample-field %sample-cache %sample-peaks %paused %targets %drag %input-at %midi-held %order-loop %order-loop-at %history %history-path %prop-at %play-mark %slots %get %put! %max %min %same? %num edit-song edit-doc edit-quit? edit-message edit-message! edit-player edit-place %channels %rows %block %style %target! %browse-hint )
+(import tracker/state %blanks %pad %doc %path %song %pattern %at %row %chan %top %left %octave %step %msg %input %undo %redo %player %quit %help %warned %heard %follow %pick %stale %borrowed %config %order-at %mark %clip %loop-at %browse %page %field %digit %mark-end %inst-at %env-at %env-held %setting-at %sample-at %sample-field %sample-cache %sample-peaks %paused %targets %drag %input-at %midi-held %order-loop %order-loop-at %history %history-path %prop-at %play-mark %files %slots %get %put! %max %min %same? %num edit-song edit-doc edit-quit? edit-message edit-message! edit-player edit-place %channels %rows %block %style %target! %browse-hint )
 
 
 ; The pattern to edit in song S: the first of its order, or its first
@@ -760,7 +763,10 @@
       ((str=? cmd "sample") (%sample-cmd! st args))
       ((str=? cmd "sound") (%sound-cmd! st args))
       ((str=? cmd "replace-sample") (%replace-sample-cmd! st args))
+      ((str=? cmd "swap-sample") (%swap-sample-cmd! st args #f))
+      ((str=? cmd "exchange-sample") (%swap-sample-cmd! st args #t))
       ((str=? cmd "open") (%open-cmd! st args))
+      ((str=? cmd "new") (%new-cmd! st))
       ((str=? cmd "amplify")
         (if (null? (%get st %pattern)) (edit-message! st "No pattern.")
           (%number-cmd! st args 0 400 (fn (_ n) (%map-block! st (fn (_ c) (%amplified c n)))))))
@@ -1229,6 +1235,11 @@
 ; The entry of %page-keys whose F-key or Alt key KEY is, or nil.
 (def %page-of-key (fn (_ key) (List find (fn (_ p) (if (eq? key (List ref 2 p)) #t (eq? key (List ref 3 p)))) %page-keys)))
 
+; The channel Alt and F1 to F8 mutes, in a list, or nil: 0 for Alt-F1.
+(def %channel-keys (lit (alt-f1 alt-f2 alt-f3 alt-f4 alt-f5 alt-f6 alt-f7 alt-f8)))
+(def %channel-of-key
+  (fn (_ key) ((fn (_ i) (if (null? i) () (list i))) (List find-index (fn (_ k) (eq? k key)) %channel-keys))))
+
 ; :page NAME: the page whose name NAME is, or starts with.
 (def %page-command!
   (fn (_ st name)
@@ -1270,12 +1281,19 @@
       ((eq? key (lit shift-f10)) (do (%render-key! st) #t))
       ((eq? key (lit f8)) (do (%stop! st) #t))
       ((if (eq? key (lit ctrl-s)) #t (eq? key (lit f10))) (do (%write! st ()) #t))
-      ((eq? key (lit f9)) (do (%put! st %input (pair (lit command) "open ")) #t))
+      ((if (eq? key (lit f9)) #t (eq? key (lit clear)))
+        (do (%files-open! st (load-dir (%get st %path)) (if (null? (%get st %path)) () (Path basename (%get st %path)))) #t))
+      ((eq? key (lit kill-word)) (do (%put! st %input (pair (lit command) (Str8 append "w " (if (null? (%get st %path)) "" (%get st %path))))) #t))
+      ((eq? key (lit ctrl-n)) (do (%new-cmd! st) #t))
       ((eq? key (lit ctrl-q)) (do (%quit! st #f) #t))
       ((eq? key (lit ctrl-z)) (do (%undo-step! st %undo %redo "undo") #t))
       ((eq? key (lit ctrl-y)) (do (%undo-step! st %redo %undo "redo") #t))
       ((if has-pattern (if (eq? key (lit alt-f9)) (not (eq? (%get st %page) (lit samples))) #f) #f) (do (%hush! st (lit channel) (%get st %chan) #f) #t))
       ((if has-pattern (if (eq? key (lit alt-f10)) (not (eq? (%get st %page) (lit samples))) #f) #f) (do (%hush! st (lit channel) (%get st %chan) #t) #t))
+      ((pair? (%channel-of-key key))
+        (do (if (< (first (%channel-of-key key)) (List length (%channels st))) (%hush! st (lit channel) (first (%channel-of-key key)) #f)
+              (edit-message! st (Str8 append "The pattern has no channel " (Str8 str (first (%channel-of-key key))) ".")))
+            #t))
       (#t #f))))
 
 ; A key on a page other than the pattern's: Escape goes back to it; :,
@@ -2089,6 +2107,33 @@
            (#t (do (%change! st (song-replace-wave (edit-song st) name (first args)))
                    (edit-message! st (Str8 append "In place of " name ", " (first args) " is played by " (Str8 join ", " players) ".")))))))
 
+; :swap-sample NAME, :exchange-sample NAME: the sample picked and the
+; sample NAME trade places in the list, the song heard as before; or,
+; EXCHANGE, trade sounds, each name where it was and whatever played one
+; playing the other's.
+(def %swap-sample-cmd!
+  (fn (_ st args exchange)
+    (def w (%picked-sample st))
+    (def name (if (null? w) () (%wave-name w)))
+    (def other (if (= (List length args) 1) (%sample-named st (str->sym (first args))) ()))
+    (def doc (%get st %doc))
+    (match ((null? w) (edit-message! st "No sample: F3, then Insert reads one."))
+           ((not (= (List length args) 1))
+             (edit-message! st (if exchange ":exchange-sample NAME, another sample, to trade sounds with this one"
+                                 ":swap-sample NAME, another sample, to trade places in the list with this one")))
+           ((null? other) (edit-message! st (Str8 append "No sample " (first args) ": F3 lists them.")))
+           ((str=? (first args) name) (edit-message! st (Str8 append "That is " name " itself.")))
+           (exchange
+             (do (%doc-change! st (file-set-wave (file-set-wave doc name (rest (rest other))) (first args) (rest (rest w))))
+                 (%put! st %sample-peaks ())
+                 (edit-message! st (Str8 append name " and " (first args) " have traded sounds: what played one plays the other's."))))
+           ((not (if (file-wave-beside? doc name) (file-wave-beside? doc (first args)) #f))
+             (edit-message! st "Only samples made beside the songs move: one made in an instrument stays with it."))
+           (#t (do (%doc-change! st (file-swap-waves doc name (first args)))
+                   (%put! st %sample-at (List find-index (fn (_ x) (str=? (%wave-name x) name)) (%samples st)))
+                   (%put! st %sample-peaks ())
+                   (edit-message! st (Str8 append name " and " (first args) " have traded places; the song is heard as before.")))))))
+
 ; Alt-F9, Alt-F10: the instruments of the song that play sample W muted
 ; or soloed together; again, heard as before.
 (def %hush-sample!
@@ -2142,6 +2187,8 @@
       ((eq? key (lit alt-up)) (%move-sample! st w -1))
       ((eq? key (lit alt-down)) (%move-sample! st w 1))
       ((eq? key (lit alt-r)) (typed "replace-sample "))
+      ((eq? key (lit alt-s)) (typed "swap-sample "))
+      ((eq? key (lit alt-x)) (typed "exchange-sample "))
       ((eq? key (lit alt-v)) (%crossfade-key! st w))
       ((eq? key (lit alt-f9)) (%hush-sample! st w #f))
       ((eq? key (lit alt-f10)) (%hush-sample! st w #t))
@@ -2280,6 +2327,21 @@
               (%show-page! st (lit pattern))
               (edit-message! st (Str8 append "Opened " path "."))
               ()))))))
+
+; :new and Ctrl-N: a new file of one empty song, with no name.  A song
+; changed is warned of first, as :open warns.
+(def %new-cmd!
+  (fn (_ st)
+    (match
+      ((if (file-changed? (%get st %doc)) (not (%get st %warned)) #f)
+        (do (%put! st %warned #t) (edit-message! st "The song has changed: :w writes it, :new again leaves it.")))
+      (#t (do (%put! st %doc (file-add-song (file-parse "") (song-new "untitled")))
+              (%put! st %path ())
+              (%put! st %undo ()) (%put! st %redo ()) (%put! st %warned #f)
+              (%go-song! st 0)
+              (%sync-waves! st)
+              (%show-page! st (lit pattern))
+              (edit-message! st "A new song: :w FILE writes it."))))))
 
 ; CELL's gain taken to PCT percent of itself: a note's, held and let-go
 ; cells as they were.
@@ -2478,6 +2540,9 @@
     (%put! st %drag ())
     (match
       ((null? t) ())
+      ((eq? kind (lit files))
+        ((fn (_ f i) (when (< i (List ref 3 f)) (do (Menu go! (List ref 1 f) i (List ref 2 f)) (%files-key! st (lit enter)))))
+         (%get st %files) (+ (%t-data t) (- y (%t-top t)))))
       ((eq? kind (lit panel))
         ((fn (_ d)
            (def i (+ (List ref 2 d) (+ (* (int/ x (List ref 1 d)) (first d)) (- y (%t-top t)))))
@@ -2552,8 +2617,9 @@
     (def three (fn (_ f) (f) (f) (f)))
     (match
       ((not (List includes? button (list (lit up) (lit down)))) ())
-      ((null? (%get st %pick)) 
+      ((null? (%get st %pick))
         (match
+          ((not (null? (%get st %files))) (three (fn (_) (%files-key! st (if up (lit up) (lit down))))))
           ((not (null? (%get st %browse))) (three (fn (_) (%browse-key! st (if up (lit up) (lit down))))))
           ((null? t) ())
           ((eq? kind (lit grid)) (%put! st %row (%max 0 (%min (- (%rows st) 1) (+ (%get st %row) (if up -3 3))))))
@@ -2664,12 +2730,16 @@
 ; A key pressed: taken as the key of the action it is bound to, but in a
 ; line being typed (tracker/config).
 (def edit-key!
-  (fn (_ st typed)
+  (fn (_ st pressed)
+    ; Ctrl-N is down in a line typed and in a list, as Term key reads it.
+    (def listed (if (null? (%get st %input)) (if (null? (%get st %pick)) (if (null? (%get st %files)) (not (null? (%get st %browse))) #t) #t) #t))
+    (def typed (if (if (eq? pressed (lit ctrl-n)) listed #f) (lit down) pressed))
     (def key (match ((pair? typed) typed) ((null? (%get st %input)) (config-key (%get st %config) typed)) (#t typed)))
     (match
       ((null? key) ())
       ((pair? key) (match ((eq? (first key) (lit mouse)) (%mouse! st key)) ((eq? (first key) (lit midi)) (%midi! st key)) (#t ())))
       ((not (null? (%get st %input))) (%input-key! st key))
+      ((not (null? (%get st %files))) (%files-key! st key))
       ((not (null? (%get st %pick))) (%pick-key! st key))
       ((not (null? (%get st %browse))) (%browse-key! st key))
       ((%get st %help) (%put! st %help #f))
@@ -2864,6 +2934,45 @@
       ((eq? key (lit end)) (%put! st %pick (- n 1)))
       ((eq? key (lit enter)) ((fn (_ i) (close!) (%go-song! st i) (edit-message! st "")) (%get st %pick)))
       (#t (close!)))))
+
+; --- F9: the folders and song files --------------------------------------------
+
+(def %files-hint "up, down: pick   Enter: open the file, or go into the folder   Escape: close")
+
+; F9 and ctrl-l: DIR's folders and song files (tracker/load) listed in a
+; menu (tui/menu), the cursor on the entry labelled NAME, or the first.
+; A folder that cannot be listed is said, and the list stays as it was.
+(def %files-open!
+  (fn (_ st dir name)
+    (%try! st "the folder cannot be listed"
+      (fn (_)
+        (def entries (load-entries dir))
+        (def rows (if (null? (%get st %files)) 1 (List ref 2 (%get st %files))))
+        (def m (Menu make entries 0))
+        ((fn (_ i) (Menu go! m (if (null? i) 0 i) rows)) (List index-of name (List map (fn (_ e) (first e)) entries)))
+        (%put! st %files (list dir m rows (List length entries)))
+        (edit-message! st %files-hint)
+        ()))))
+
+(def %files-close! (fn (_ st) (do (%put! st %files ()) (edit-message! st ""))))
+
+; A key while F9 lists a folder, as tui/menu takes it: Enter on a folder
+; lists it, the folder left under the cursor when it is the one above;
+; Enter on a file opens it, as :open does, and the list closes once it
+; is open; Escape closes the list.
+(def %files-key!
+  (fn (_ st key)
+    (def f (%get st %files))
+    (def got (Menu key (List ref 1 f) key (List ref 2 f)))
+    (match
+      ((null? got) ())
+      ((eq? got (lit cancel)) (%files-close! st))
+      ((eq? (first got) (lit up)) (%files-open! st (rest got) (Str8 append (Path basename (first f)) "/")))
+      ((eq? (first got) (lit dir)) (%files-open! st (rest got) ()))
+      (#t (do (%open-cmd! st (list (rest got)))
+              (when (%same-path? (%get st %path) (rest got)) (do (%put! st %files ()) ())))))))
+
+(def %same-path? (fn (_ a b) (if (null? a) #f (str=? a b))))
 
 
 (provide tracker/edit edit-make edit-feed! edit-settle! edit-tick! edit-key! edit-history-open!
