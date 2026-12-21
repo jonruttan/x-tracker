@@ -7,7 +7,7 @@ x -l tracker -- [OPTIONS] [edit] [FILE]       # the editor; ? in it is the help
 x -l tracker -- [OPTIONS] play FILE           # play a song; q stops
 x -l tracker -- list FILE                     # the songs of a file
 x -l tracker -- render FILE -o OUT.wav        # a song played once, to a WAV
-x -l tracker -- import FILE -o OUT.xon        # MIDI, SID, MOD or S3M into a song
+x -l tracker -- import FILE -o OUT.xon        # MIDI, SID, MOD, S3M into a song
 x -l tracker -- help [WORD]                   # the topics, a topic, or a word
 x -l tracker -- list data/demo.xon | sed 1q | cut -d' ' -f1 -> lantern
 x -l tracker -- render data/demo.xon -o /dev/null -> Rendered /dev/null: 0:14
