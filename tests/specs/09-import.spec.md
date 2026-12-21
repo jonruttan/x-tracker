@@ -97,7 +97,7 @@ a tune's 6502 code.
              (guard (e (e msg)) (import-song (Bytes of-list (list 80 75 3 4 0 0)) "x" 4 0 1 ()))))
 ```
 ---
-    ("x-tracker: not a MIDI file" "x-tracker: a MIDI file of format 2 is not imported; 0 and 1 are" "x-tracker: the MIDI file has no notes" "x-tracker: not a file import reads: a MIDI file (.mid), a SID file (.sid) or a module (.mod)")
+    ("x-tracker: not a MIDI file" "x-tracker: a MIDI file of format 2 is not imported; 0 and 1 are" "x-tracker: the MIDI file has no notes" "x-tracker: not a file import reads: a MIDI file (.mid), a SID file (.sid) or a module (.mod, .s3m)")
 
 ## SID
 
@@ -401,6 +401,123 @@ place 1.
 ```
 ---
     (('a-tune-01) #t "x-tracker: not a module of four channels (M.K., M!K!, FLT4 or 4CHN)" "x-tracker: a module's samples are written beside a song file: import FILE -o OUT.xon")
+
+## S3M
+
+The module (spec-s3m) has four sample channels, its speed 6.  Sample 1
+is 4 frames at 8363 Hz and volume 64; sample 2 is 8 at 16726 Hz and
+volume 32, its loop frames 2 to 6.  The orders are pattern 0, a marker
+(254), pattern 1 and the end (255).  Pattern 0: C-4 (40h) of sample 1
+with A03 on channel 1; C-5 of sample 2 at volume 48 on channel 2; C#4
+of sample 2 with the arpeggio J37 on channel 1; C16 on channel 3 in row
+4.  Pattern 1, from row 16: C-4 of sample 1 with SE2 on channel 4, then
+B00, back to the first order's row 0.
+
+### a Scream Tracker module's notes and volumes are the cells', each sample an instrument a channel and a WAV file at its C2Spd, a marker in its orders skipped
+
+```tracker
+(def dir (Str8 append ((fn (_ d) (if (null? d) "/tmp" d)) (Sys getenv "TMPDIR")) "/x-tracker-spec-s3m"))
+(unless (File exists? dir) (File mkdir dir))
+(def s3m (spec-s3m (list (list (list 128 255 0 128) 8363 64 0 0 0) (list (list 128 144 160 176 192 176 160 144) 16726 32 2 6 1))
+  (list 0 254 1 255)
+  (list (list (list 0 0 64 1 255 1 3) (list 1 1 80 2 48 0 0) (list 2 0 65 2 255 10 55) (list 4 2 255 0 255 3 22))
+        (list (list 16 3 64 1 255 19 226) (list 17 0 255 0 255 2 0)))
+  6 0))
+(def made (s3m-song s3m "t" dir))
+(def s (first made))
+(write (list (song-patterns s) (song-instrument-text s "s02-1") (song-prop s "ticks" 0) (List ref 1 made)
+             ((fn (_ d) (list (first d) (List ref 1 d))) (player-wav (Str8 append dir "/t-02.wav")))))
+```
+---
+    ((("p1" ("s01-1" "C4/k3" "." "./c0" "." ".") ("s02-2" "." "C5:75" "." "." ".") ("s02-1" "." "." "C#4:50/a3,7" "./a0" ".")) ("p2" ("s01-1" "./h2" ".") ("s02-2" "C5:75" ".") ("s02-1" "C#4:50" ".") ("s01-4" "C4" "."))) "(instrument s02-1 (wave t-02) (release 0) (gain 33))" 6 (("t-01" (('sample "t-01.wav"))) ("t-02" (('sample "t-02.wav" 2 6)))) (16726 8))
+
+### a Scream Tracker module's slides are the cents and gains its periods and volumes reach a row, each effect's 00 the one before
+
+Speed 6, so a row slides 5 ticks; on a sample at 8363 Hz C-4 is period
+1712, 4800 cents above C-0, B-3 1812 and C#4 1616.  Channel 1: E02 is 8
+a tick to 1752, 40 cents down; FF3 12 up to 1740; EE4 4 down to 1744
+and E00 the same to 1748; G10 toward D-4 (1524) at 64 a tick reaches
+it, 236 cents.  Channel 2: volume 32, then D20 to 42, D04 to 22, DF5 to
+17, a volume of 64, and D00, DF5 again, to 59, each a fade of the gain
+over the gain the note has then.  Channel 3: SD3, Q03, then H48 and
+H00: 4 x (8 x 255 / 128) is 60 periods, 1652 and 1772 are 4863 and 4740
+cents, 62 either way, a cycle every 19 ticks as a MOD's; U48 is 15
+periods, 16 cents; K02 is H's again with a slide to 54.  Channel 4: a
+key off; a note of no instrument at its channel's volume, 16; an
+instrument of no note at its own, 64; SC2.  A C00 ends each pattern.
+
+```tracker
+(def dir (Str8 append ((fn (_ d) (if (null? d) "/tmp" d)) (Sys getenv "TMPDIR")) "/x-tracker-spec-s3m"))
+(unless (File exists? dir) (File mkdir dir))
+(def s3m (spec-s3m (list (list (list 128 255 0 128) 8363 64 0 0 0)) (list 0 1 255)
+  (list (list (list 0 0 64 1 255 5 2) (list 2 0 255 0 255 6 243) (list 3 0 255 0 255 5 228) (list 4 0 255 0 255 5 0) (list 5 0 66 0 255 7 16)
+              (list 0 1 64 1 32 0 0) (list 1 1 255 0 255 4 32) (list 2 1 255 0 255 4 4) (list 3 1 255 0 255 4 245) (list 4 1 255 0 64 0 0)
+              (list 6 1 255 0 255 4 0)
+              (list 0 2 64 1 255 19 211) (list 1 2 255 0 255 17 3) (list 2 2 255 0 255 8 72) (list 3 2 255 0 255 8 0)
+              (list 5 2 255 0 255 21 72) (list 6 2 255 0 255 11 2)
+              (list 0 3 64 1 16 0 0) (list 1 3 254 0 255 0 0) (list 3 3 68 0 255 0 0) (list 4 3 255 1 255 0 0) (list 5 3 255 0 255 19 194)
+              (list 6 3 255 0 255 3 0))
+        (list (list 1 3 255 0 255 3 0)))
+  6 0))
+(write (song-patterns (first (s3m-song s3m "fx" dir))))
+```
+---
+    (("p1" ("s01-1" "C4/s-40" "./s0" "./s12" "./s-4" "./s-4" "./s236" "./s0") ("s01-2" "C4:50" "./f131" "./f52" "./f78" "./f377" "./f100" "./f92") ("s01-3" "C4/d3" "./r3" "./v-62,19" "." "./v0,19" "./v-16,19" "./v-62,19/f84") ("s01-4" "C4:25" "./c0" "." "E4:25" "./f400" "./f100/c2" ".")) ("p2" ("s01-1" "D4" ".") ("s01-2" "C4:92" ".") ("s01-3" "C4:84" ".")))
+
+### under the 3.00 volume slides flag a slide runs on a row's first tick too, and a note delayed to the speed is never struck
+
+D20 from 32 is 12 over the row's 6 ticks, to 44, the fade ended at the
+next row; SD6 at speed 6 never plays its note.
+
+```tracker
+(def dir (Str8 append ((fn (_ d) (if (null? d) "/tmp" d)) (Sys getenv "TMPDIR")) "/x-tracker-spec-s3m"))
+(unless (File exists? dir) (File mkdir dir))
+(def s3m (spec-s3m (list (list (list 128 255 0 128) 8363 64 0 0 0)) (list 0 255)
+  (list (list (list 0 0 64 1 32 0 0) (list 1 0 255 0 255 4 32) (list 1 1 64 1 255 19 214) (list 2 2 255 0 255 3 0)))
+  6 64))
+(write (song-patterns (first (s3m-song s3m "fast" dir))))
+```
+---
+    (("p1" ("s01-1" "C4:50" "./f138" "./f100")))
+
+### import writes a Scream Tracker module's samples beside the song file and their waves into it; what is none is refused
+
+```tracker
+(def dir (Str8 append ((fn (_ d) (if (null? d) "/tmp" d)) (Sys getenv "TMPDIR")) "/x-tracker-spec-s3m"))
+(unless (File exists? dir) (File mkdir dir))
+(def path (spec-write-bytes! (Str8 append dir "/a tune.s3m")
+            (spec-s3m (list (list (list 128 255 0 128) 8363 64 0 0 0)) (list 0 255) (list (list (list 0 0 64 1 255 0 0))) 6 0)))
+(def out (Str8 append dir "/s3m.xon"))
+(when (File exists? out) (File unlink out))
+(import-file! path out () 4 0 () ())
+(write (list (List map (fn (_ w) (List ref 1 w)) (file-waves (file-read out)))
+             (File exists? (Str8 append dir "/a-tune-01.wav"))
+             (guard (e (e msg)) (s3m-song (spec-sid "PSID" 0x1000 0x1000 0x1000 (list 0x60)) "x" dir))
+             (guard (e (e msg)) (import-song (import-bytes path) "x" 4 0 1 ()))))
+```
+---
+    (('a-tune-01) #t "x-tracker: not a Scream Tracker 3 module (SCRM)" "x-tracker: a module's samples are written beside a song file: import FILE -o OUT.xon")
+
+### a module whose file's name starts with no letter has its format before its waves' names
+
+"2 up" is "2-up" as a wave's name, which starts with a digit and is no
+name; two samples, so the second wave is added to a file that has the
+first.
+
+```tracker
+(def dir (Str8 append ((fn (_ d) (if (null? d) "/tmp" d)) (Sys getenv "TMPDIR")) "/x-tracker-spec-s3m"))
+(unless (File exists? dir) (File mkdir dir))
+(def path (spec-write-bytes! (Str8 append dir "/2 up.s3m")
+            (spec-s3m (list (list (list 128 255 0 128) 8363 64 0 0 0) (list (list 128 255 0 128) 8363 64 0 0 0)) (list 0 255)
+              (list (list (list 0 0 64 1 255 0 0) (list 1 1 64 2 255 0 0))) 6 0)))
+(def out (Str8 append dir "/digit.xon"))
+(when (File exists? out) (File unlink out))
+(import-file! path out () 4 0 () ())
+(write (list (List map (fn (_ w) (List ref 1 w)) (file-waves (file-read out)))
+             (File exists? (Str8 append dir "/s3m-2-up-02.wav"))))
+```
+---
+    (('s3m-2-up-01 's3m-2-up-02) #t)
 
 ## the command line
 

@@ -141,3 +141,65 @@
         (List flat-map header (List append samples (List map (fn (_ k) (list 0 0 0 0 1)) (List range (List length samples) 31))))
         (list (List length places) 127) places (List repeat (- 128 (List length places)) 0) (list 77 46 75 46)
         (List flat-map pattern patterns) data))))
+
+; A Scream Tracker 3 module's bytes, (BUF 0 LEN), of four sample
+; channels, its ticks a row SPEED and its header's flags FLAGS: SAMPLES
+; (BYTES C2SPD VOLUME LOOP-START LOOP-END FLAGS) each, BYTES its
+; unsigned frames; ORDERS the order list's bytes; PATTERNS each its
+; notes, (ROW CHANNEL NOTE INSTRUMENT VOLUME COMMAND INFO) each, 255
+; for no NOTE or VOLUME and 0 for no COMMAND, packed as the file packs
+; them.
+(def spec-s3m
+  (fn (_ samples orders patterns speed flags)
+    (def u16 (fn (_ n) (list (int% n 256) (int/ n 256))))
+    (def u32 (fn (_ n) (List append (u16 (int% n 65536)) (u16 (int/ n 65536)))))
+    (def pad (fn (_ bs) (List append bs (List repeat (int% (- 16 (int% (List length bs) 16)) 16) 0))))
+    (def packed
+      (fn (_ notes)
+        (def body
+          (List flat-map
+            (fn (_ r)
+              (List append
+                (List flat-map
+                  (fn (_ n)
+                    (def noted (if (< (List ref 2 n) 255) #t (< 0 (List ref 3 n))))
+                    (def voiced (< (List ref 4 n) 255))
+                    (def told (< 0 (List ref 5 n)))
+                    (List append (list (+ (List ref 1 n) (+ (if noted 32 0) (+ (if voiced 64 0) (if told 128 0)))))
+                      (if noted (list (List ref 2 n) (List ref 3 n)) ())
+                      (if voiced (list (List ref 4 n)) ())
+                      (if told (list (List ref 5 n) (List ref 6 n)) ())))
+                  (List filter (fn (_ n) (= (first n) r)) notes))
+                (list 0)))
+            (List range 0 64)))
+        (pad (List append (u16 (+ 2 (List length body))) body))))
+    ; Each of BLOCKS' offsets, the first at START.
+    (def offsets
+      (fn (_ start blocks)
+        (rest (List fold (fn (_ acc b) (pair (+ (first acc) (List length b)) (List append (rest acc) (list (first acc)))))
+                (pair start ()) blocks))))
+    (def packs (List map packed patterns))
+    (def datas (List map (fn (_ s) (pad (first s))) samples))
+    (def count (List length samples))
+    (def head (+ 96 (+ (List length orders) (* 2 (+ count (List length patterns))))))
+    (def base (* 16 (int/ (+ head 15) 16)))
+    (def packs-at (offsets (+ base (* 80 count)) packs))
+    (def datas-at (offsets (+ base (+ (* 80 count) (List fold (fn (_ n b) (+ n (List length b))) 0 packs))) datas))
+    (def instrument
+      (fn (_ s at)
+        (def wide (= 4 (int% (int/ (List ref 5 s) 4) 2)))
+        (List append (list 1) (List repeat 12 0) (list (int/ (int/ at 16) 65536)) (u16 (int% (int/ at 16) 65536))
+          (u32 (int/ (List length (first s)) (if wide 2 1))) (u32 (List ref 3 s)) (u32 (List ref 4 s))
+          (list (List ref 2 s) 0 0 (List ref 5 s)) (u32 (List ref 1 s)) (List repeat 40 0) (list 83 67 82 83))))
+    (Bytes of-list
+      (List append (List repeat 28 0) (list 26 16 0 0)
+        (u16 (List length orders)) (u16 count) (u16 (List length patterns)) (u16 flags) (u16 0x1320) (u16 2)
+        (list 83 67 82 77 64 speed 125 48 0 0) (List repeat 10 0)
+        (list 0 1 2 3) (List repeat 28 255)
+        orders
+        (List flat-map (fn (_ k) (u16 (int/ (+ base (* 80 k)) 16))) (List range 0 count))
+        (List flat-map (fn (_ at) (u16 (int/ at 16))) packs-at)
+        (List repeat (- base head) 0)
+        (List flat-map (fn (_ k) (instrument (List ref k samples) (List ref k datas-at))) (List range 0 count))
+        (List flat-map (fn (_ b) b) packs)
+        (List flat-map (fn (_ b) b) datas)))))

@@ -65,7 +65,7 @@
 ; https://resources.openmpt.org/resources/FMODDOC.txt): 1, 2, 3 and A
 ; do nothing on a row's first tick ("Tick 0 Do nothing"), so a row
 ; slides its ticks less one; 4 is a vibrato (/v), 400 the one before and
-; 6 that one with a volume slide (see %md-vibrato), a triangle here
+; 6 that one with a volume slide (see tracker/rows), a triangle here
 ; where ProTracker's is a sine.
 ;
 ; Not read: tremolo (7), which swings the volume both ways where the
@@ -73,14 +73,21 @@
 ; other waves among them.  A note whose volume is 0 is not faded up, a
 ; fade being of its gain.
 
+;
+; The walk of the rows into columns is tracker/rows': this file reads
+; the notes and says what each means, a cell of that module's.
+
 (module tracker/mod)
 
 (import x/type/vector)
 (import x/sys/gc)
 (import x/core/doors int/ int% int& int>> ptr-set! str->ptr str-make str-byte-ref char->int)
-(import tracker/song song-note-name)
 (import tracker/score score-song)
 (import tracker/sample sample-write!)
+(import tracker/rows
+  rows-speed rows-tempo rows-hold rows-arp rows-slide rows-slide-once rows-toward rows-vibrato
+  rows-fade rows-fade-once rows-retrigger rows-cut rows-delay
+  rows-cell rows-two rows-tick-rate rows-wave-name rows-played rows-starts rows-columns)
 
 (def %md-fail (fn (_ what) (Err raise (lit value) (Str8 append "x-tracker: " what) ())))
 
@@ -88,8 +95,6 @@
 (def %md-u16 (fn (_ buf i) (+ (* 256 (%md-byte buf i)) (%md-byte buf (+ i 1)))))
 (def %md-min (fn (_ a b) (if (< a b) a b)))
 (def %md-dist (fn (_ a b) (if (< a b) (- b a) (- a b))))
-(def %md-gcd (fn (self a b) (if (= b 0) a (self b (int% a b)))))
-(def %md-two (fn (_ n) (Str8 append (if (< n 10) "0" "") (Str8 str n))))
 
 (def %md-tags (list "M.K." "M!K!" "FLT4" "4CHN"))
 (def %md-channels 4)
@@ -122,12 +127,6 @@
 (def %md-cents
   (fn (_ ft)
     ((fn (_ c) (if (< ft 0) (- 0 c) c)) (int/ (+ (* (%md-dist ft 0) 25) 1) 2))))
-
-; TEMPO as ticks a second, (NUM . DEN): 2 x TEMPO / 5.
-(def %md-tick-rate
-  (fn (_ tempo)
-    (def g (%md-gcd (* 2 tempo) 5))
-    (pair (int/ (* 2 tempo) g) (int/ 5 g))))
 
 ; Whether REGION's bytes are a four-channel module.
 (def mod-module?
@@ -168,48 +167,18 @@
 ; The effect E of NOTES, the first note that has it, or nil.
 (def %md-with (fn (_ notes e) (List find (fn (_ n) (= (List ref 2 n) e)) notes)))
 
-; The rows the module plays, each its channels' notes, from place 0 of
-; PLACES, the first LEN of them, until a place would be played again
-; from a row it was played from: (ROWS . SIZES), SIZES the rows played
-; at each place in turn.
-(def %md-played
-  (fn (_ buf at places len)
-    (def seen (Vector make (* 128 %md-rows) #f))
-    ((fn (self pos row acc sizes)
-       (if (if (< pos len) (not (Vector ref (+ (* pos %md-rows) row) seen)) #f)
-         (do (Vector set! (+ (* pos %md-rows) row) #t seen)
-             ((fn (walk r acc)
-                (def notes (List map (fn (_ c) (%md-note buf at (List ref pos places) r c)) (List range 0 %md-channels)))
-                (def jump (%md-with notes 11))
-                (def brk (%md-with notes 13))
-                (def more (pair notes acc))
-                (def sized (pair (+ 1 (- r row)) sizes))
-                (match ((if (null? jump) (not (null? brk)) #t)
-                         (self (if (null? jump) (+ pos 1) (List ref 3 jump))
-                               (if (null? brk) 0
-                                 ((fn (_ v) (if (< v %md-rows) v 0)) (+ (* 10 (int>> (List ref 3 brk) 4)) (int& (List ref 3 brk) 15))))
-                               more sized))
-                       ((< r (- %md-rows 1)) (walk (+ r 1) more))
-                       (#t (self (+ pos 1) 0 more sized))))
-              row acc))
-         (pair (List reverse acc) (List reverse sizes))))
-     0 0 () ())))
-
-; The time effects of NOTES, a row's: /k for F under 32, /m from 32,
-; /h for EE.
-(def %md-time
-  (fn (_ notes)
-    (Str8 join ""
-      (List map
-        (fn (_ n)
-          (def e (List ref 2 n))
-          (def v (List ref 3 n))
-          (match ((if (= e 15) (< 0 v) #f)
-                   (if (< v 32) (Str8 append "/k" (Str8 str v))
-                     ((fn (_ r) (Str8 append "/m" (Str8 str (first r)) "," (Str8 str (rest r)))) (%md-tick-rate v))))
-                 ((if (= e 14) (if (= (int>> v 4) 14) (< 0 (int& v 15)) #f) #f) (Str8 append "/h" (Str8 str (int& v 15))))
-                 (#t "")))
-        notes))))
+; Row R of the pattern at place POS of PLACES: (NOTES JUMP BREAK), the
+; place a B jumps to and the row a D breaks to, in decimal, its first
+; row for one past the pattern's, each -1 for none.
+(def %md-row
+  (fn (_ buf at places pos r)
+    (def notes (List map (fn (_ c) (%md-note buf at (List ref pos places) r c)) (List range 0 %md-channels)))
+    (def jump (%md-with notes 11))
+    (def brk (%md-with notes 13))
+    (list notes
+          (if (null? jump) -1 (List ref 3 jump))
+          (if (null? brk) -1
+            ((fn (_ v) (if (< v %md-rows) v 0)) (+ (* 10 (int>> (List ref 3 brk) 4)) (int& (List ref 3 brk) 15)))))))
 
 ; The spec's highest and lowest periods: a slide goes no further.
 (def %md-top (List ref 0 %md-periods))
@@ -228,195 +197,63 @@
          (self (+ k 1))))
      0)))
 
-; VOLUME, 0 to 64, as a gain in percent, to the nearest.
-(def %md-gain (fn (_ vol) (int/ (+ (* vol 100) 32) 64)))
-(def %md-gain-text (fn (_ vol) (if (= vol 64) "" (Str8 append ":" (Str8 str (%md-gain vol))))))
+; The vibrato's sine table's peak, and what the tutorial divides the
+; depth times its value by for the periods it moves.
+(def %md-wave-peak 255)
+(def %md-wave-over 128)
 
-; The period after TICKS ticks, a row's but its first, of note N's
-; effect from P, TO the tone portamento's goal and SPEED its periods a
-; tick: 1 and 2 slide it up and down by the parameter a tick, 3 and 5
-; toward TO, E1 and E2 once by theirs.
-(def %md-pitch
-  (fn (_ n p to speed ticks)
-    (def e (List ref 2 n))
-    (def v (List ref 3 n))
-    (def sub (int>> v 4))
-    (def lo (int& v 15))
-    (match ((= e 1) (%md-clamp %md-bottom %md-top (- p (* v ticks))))
-           ((= e 2) (%md-clamp %md-bottom %md-top (+ p (* v ticks))))
-           ((if (if (= e 3) #t (= e 5)) (< 0 to) #f)
-             (if (< p to) (%md-min to (+ p (* speed ticks))) (- p (%md-min (- p to) (* speed ticks)))))
-           ((if (= e 14) (= sub 1) #f) (%md-clamp %md-bottom %md-top (- p lo)))
-           ((if (= e 14) (= sub 2) #f) (%md-clamp %md-bottom %md-top (+ p lo)))
-           (#t p))))
-
-; The volume after TICKS ticks, a row's but its first, of note N's
-; effect from VOL: A, 5 and 6 up by their upper nibble a tick, else down
-; by their lower; EA and EB once by theirs; C, on a row it strikes no
-; note, set.
-(def %md-volume
-  (fn (_ n vol ticks struck)
+; The cell of note N, (PERIOD SAMPLE EFFECT PARAMETER), GLIDE the tone
+; portamento's periods a tick and WAVE the vibrato's parameter, each
+; the one before where the note has none: 1 and 2 slide the period up
+; and down by the parameter a tick, 3 and 5 toward the note, E1 and E2
+; once by theirs; 4 and 6 are the vibrato; A, 5 and 6 slide the volume
+; up by their upper nibble a tick, else down by their lower, EA and EB
+; once by theirs; C is the volume.
+(def %md-cell
+  (fn (_ n glide wave)
     (def e (List ref 2 n))
     (def v (List ref 3 n))
     (def hi (int>> v 4))
     (def lo (int& v 15))
-    (match ((if (= e 10) #t (if (= e 5) #t (= e 6)))
-             (%md-clamp 0 64 (if (< 0 hi) (+ vol (* hi ticks)) (- vol (* lo ticks)))))
-           ((if (= e 14) (= hi 10) #f) (%md-clamp 0 64 (+ vol lo)))
-           ((if (= e 14) (= hi 11) #f) (%md-clamp 0 64 (- vol lo)))
-           ((if (= e 12) (not struck) #f) (%md-min 64 v))
-           (#t vol))))
+    (def sub (if (= e 14) hi -1))
+    (def op (fn (_ on kind arg) (if on (list (pair kind arg)) ())))
+    (rows-cell (first n) (List ref 1 n) (if (= e 12) (%md-min 64 v) -1)
+      (List append
+        (op (if (= e 15) (if (< 0 v) (< v 32) #f) #f) rows-speed v)
+        (op (if (= e 15) (not (< v 32)) #f) rows-tempo v)
+        (op (if (= sub 14) (< 0 lo) #f) rows-hold lo)
+        (op (if (= e 0) (< 0 v) #f) rows-arp (pair hi lo))
+        (op (= e 1) rows-slide (- 0 v))
+        (op (= e 2) rows-slide v)
+        (op (if (= e 3) #t (= e 5)) rows-toward glide)
+        (op (= sub 1) rows-slide-once (- 0 lo))
+        (op (= sub 2) rows-slide-once lo)
+        (op (if (= e 4) #t (= e 6)) rows-vibrato (pair (int>> wave 4) (int/ (* (int& wave 15) %md-wave-peak) %md-wave-over)))
+        (op (if (= e 10) #t (if (= e 5) #t (= e 6))) rows-fade (if (< 0 hi) hi (- 0 lo)))
+        (op (= sub 10) rows-fade-once lo)
+        (op (= sub 11) rows-fade-once (- 0 lo))
+        (op (if (= sub 9) (< 0 lo) #f) rows-retrigger lo)
+        (op (= sub 12) rows-cut lo)
+        (op (= sub 13) rows-delay lo)))))
 
-; The tutorial's vibrato: a channel steps its speed through the 64
-; places of a wave each tick but a row's first, the wave ProTracker's
-; sine table of 32, its peak 255, added to the period then taken from
-; it, and the period moves by the depth times the table's value over
-; 128.
-(def %md-wave-places 64)
-(def %md-wave-peak 255)
-(def %md-wave-over 128)
-
-; The vibrato of PARAMETER, its speed and depth, at period P in a row of
-; TICKS ticks, (CENTS CYCLE), nil for none: the cents either way its
-; peak moves P, below 0 as the period rises first, a cycle every so
-; many ticks, to the nearest.
-(def %md-vibrato
-  (fn (_ parameter p ticks)
-    (def x (int>> parameter 4))
-    (def d (int/ (* (int& parameter 15) %md-wave-peak) %md-wave-over))
-    (def cents (int/ (+ (- (%md-pc (- p d)) (%md-pc (+ p d))) 1) 2))
-    (if (if (= x 0) #t (if (< ticks 2) #t (= cents 0))) ()
-      ((fn (_ step) (list (- 0 cents) (if (< step 1) 1 step)))
-       (int/ (+ (* 2 (* %md-wave-places ticks)) (* x (- ticks 1))) (* 2 (* x (- ticks 1))))))))
-
-; A /v of CENTS either way every CYCLE ticks; of 0 cents it ends one.
-(def %md-vibrato-text (fn (_ cents cycle) (Str8 append "/v" (Str8 str cents) "," (Str8 str cycle))))
-
-; The columns of ROWS: (KEY CELLS) each in the order first heard, KEY
-; channel x 31 + the sample's index, CELLS a vector of every row's cell.
-; SAMPLES are the headers; a sample of no more than its one word is not
-; heard.  STARTS marks the rows a place starts at, where a note held
-; into it is struck again at its pitch and volume then.
-;
-; A channel's period and volume move a row at a time, each row's move
-; reached by the row's end: its pitch a slide (/s) of the cents between
-; the periods, its volume a fade (/f) of the gain it reaches over the
-; gain the note has then.  A tone portamento (3, 5) slides the note
-; sounding toward its note, struck no more.
-(def %md-columns
-  (fn (_ rows samples starts)
-    (def total (List length rows))
-    (def cols (Vector make (* %md-channels 31) ()))
-    (def made (Vector make 1 ()))
-    (def col
-      (fn (_ k)
-        (when (null? (Vector ref k cols))
-          (Vector set! k (Vector make total ".") cols)
-          (Vector set! 0 (pair k (Vector ref 0 made)) made))
-        (Vector ref k cols)))
-    (def put! (fn (_ k i s) ((fn (_ v) (Vector set! i (Str8 append (Vector ref i v) s) v)) (col k))))
-    (def chans (fn (_ x) (Vector make %md-channels x)))
-    (def cur (chans 0))
-    (def on (chans -1))
-    (def arp (chans #f))
-    (def cut (chans #f))
-    (def per (chans 0))
-    (def goal (chans 0))
-    (def glide (chans 0))
-    (def vol (chans 64))
-    (def heard (chans 10000))
-    (def base (chans 0))
-    (def bent (chans 0))
-    (def slid (chans #f))
-    (def faded (chans #f))
-    (def wave (chans 0))
-    (def shaken (chans ""))
-    (def cycle (chans 1))
-    (def speed (Vector make 1 %md-speed))
-    (def times (Vector make 1 ()))
-    (def at! (fn (_ v c x) (Vector set! c x v)))
-    ; The note of channel C struck at row I in column K, at period P and volume V.
-    (def strike!
-      (fn (_ c i k p v)
-        (Vector set! i (Str8 append (song-note-name (%md-semi p)) (%md-gain-text v)) (col k))
-        (at! per c p) (at! vol c v) (at! heard c (* 100 (%md-gain v)))
-        (at! base c (%md-pc p)) (at! bent c 0) (at! slid c #f) (at! faded c #f) (at! cut c #f) (at! shaken c "")))
-    ((fn (self i rs)
-       (unless (null? rs)
-         (when (= 0 (int% i 256)) (Heap collect))
-         (def notes (first rs))
-         (List for-each (fn (_ n) (when (if (= (List ref 2 n) 15) (if (< 0 (List ref 3 n)) (< (List ref 3 n) 32) #f) #f) (Vector set! 0 (List ref 3 n) speed))) notes)
-         (def ticks (Vector ref 0 speed))
-         (List for-each
-           (fn (_ c)
-             (def n (List ref c notes))
-             (def e (List ref 2 n))
-             (def v (List ref 3 n))
-             (def sub (if (= e 14) (int>> v 4) -1))
-             (def s (List ref 1 n))
-             (when (< 0 s) (Vector set! c s cur))
-             (def s1 (Vector ref c cur))
-             (def h (if (< 0 s1) (List ref (- s1 1) samples) ()))
-             (def k (if (null? h) -1 (+ (* c 31) (- s1 1))))
-             (def toward (if (if (= e 3) #t (= e 5)) (if (< -1 (Vector ref c on)) (= k (Vector ref c on)) #f) #f))
-             (when (if toward (< 0 (first n)) #f) (at! goal c (first n)))
-             (when (if (= e 3) (< 0 v) #f) (at! glide c v))
-             (def struck (if (< 0 (first n)) (if (null? h) #f (if (< 2 (first h)) (not toward) #f)) #f))
-             (when struck
-               (def was (Vector ref c on))
-               (when (if (< -1 was) (not (= was k)) #f) (put! was i "/c0"))
-               (Vector set! c k on)
-               (Vector set! c #f arp)
-               (at! goal c 0)
-               (strike! c i k (first n) (if (= e 12) (%md-min 64 v) (List ref 2 h)))
-               (when (= sub 13) (put! k i (Str8 append "/d" (Str8 str (int& v 15))))))
-             (def k1 (Vector ref c on))
-             (when (if (< -1 k1) (not (Vector ref c cut)) #f)
-               (when (if struck #f (Vector ref i starts)) (strike! c i k1 (Vector ref c per) (Vector ref c vol)))
-               (if (if (= e 0) (< 0 v) #f)
-                 (do (put! k1 i (Str8 append "/a" (Str8 str (int>> v 4)) "," (Str8 str (int& v 15))))
-                     (Vector set! c #t arp))
-                 (when (Vector ref c arp)
-                   (put! k1 i "/a0")
-                   (Vector set! c #f arp)))
-               (def p (%md-pitch n (Vector ref c per) (Vector ref c goal) (Vector ref c glide) (- ticks 1)))
-               (at! per c p)
-               (def bend (- (- (%md-pc p) (Vector ref c base)) (Vector ref c bent)))
-               (if (= bend 0)
-                 (when (Vector ref c slid) (put! k1 i "/s0") (at! slid c #f))
-                 (do (put! k1 i (Str8 append "/s" (Str8 str bend)))
-                     (at! bent c (+ bend (Vector ref c bent)))
-                     (at! slid c #t)))
-               (when (if (= e 4) (< 0 v) #f) (at! wave c v))
-               (def shake (if (if (= e 4) #t (= e 6)) (%md-vibrato (Vector ref c wave) p ticks) ()))
-               (def shake-text (if (null? shake) "" (%md-vibrato-text (first shake) (first (rest shake)))))
-               (unless (str=? shake-text (Vector ref c shaken))
-                 (put! k1 i (if (null? shake) (%md-vibrato-text 0 (Vector ref c cycle)) shake-text))
-                 (unless (null? shake) (at! cycle c (first (rest shake))))
-                 (at! shaken c shake-text))
-               (def was-vol (Vector ref c vol))
-               (def now-vol (%md-volume n was-vol (- ticks 1) struck))
-               (at! vol c now-vol)
-               (def was-heard (Vector ref c heard))
-               (def want (int/ (+ (* now-vol 10000) 32) 64))
-               (def fade (if (if (= now-vol was-vol) #t (= was-heard 0)) 100 (int/ (+ (* 100 want) (int/ was-heard 2)) was-heard)))
-               (if (= fade 100)
-                 (when (Vector ref c faded) (put! k1 i "/f100") (at! faded c #f))
-                 (do (put! k1 i (Str8 append "/f" (Str8 str fade)))
-                     (at! heard c (int/ (* was-heard fade) 100))
-                     (at! faded c #t)))
-               (when (if (= sub 9) (< 0 (int& v 15)) #f) (put! k1 i (Str8 append "/r" (Str8 str (int& v 15)))))
-               (when (= sub 12)
-                 (put! k1 i (Str8 append "/c" (Str8 str (int& v 15))))
-                 (when (< (int& v 15) ticks) (at! cut c #t)))))
-           (List range 0 %md-channels))
-         ((fn (_ t) (unless (str=? t "") (Vector set! 0 (pair (pair i t) (Vector ref 0 times)) times))) (%md-time notes))
-         (self (+ i 1) (rest rs))))
-     0 rows)
-    (def keys (List reverse (Vector ref 0 made)))
-    (when (null? keys) (%md-fail "the module plays no notes"))
-    (List for-each (fn (_ t) (put! (first keys) (first t) (rest t))) (Vector ref 0 times))
-    (List map (fn (_ k) (list k (Vector ref k cols))) keys)))
+; ROWS, each its channels' notes, as rows of cells, each channel's tone
+; portamento and vibrato the one before where a note names none.
+(def %md-cells
+  (fn (_ rows)
+    (def glide (Vector make %md-channels 0))
+    (def wave (Vector make %md-channels 0))
+    (List map
+      (fn (_ notes)
+        (List map
+          (fn (_ c)
+            (def n (List ref c notes))
+            (def e (List ref 2 n))
+            (def v (List ref 3 n))
+            (when (if (= e 3) (< 0 v) #f) (Vector set! c v glide))
+            (when (if (= e 4) (< 0 v) #f) (Vector set! c v wave))
+            (%md-cell n (Vector ref c glide) (Vector ref c wave)))
+          (List range 0 %md-channels)))
+      rows)))
 
 ; Sample bytes FROM to FROM + N of BUF as 16-bit words, each byte the
 ; high one.
@@ -433,23 +270,6 @@
      0)
     s))
 
-; NAME as a wave's name: its letters lower-case and its digits, each
-; other character a -.
-(def %md-wave-name
-  (fn (_ name)
-    (def lower "abcdefghijklmnopqrstuvwxyz")
-    (def text
-      (Str8 join ""
-        (List map
-          (fn (_ k)
-            (def c (char->int (str-byte-ref name k)))
-            (match ((if (< 96 c) (< c 123) #f) (Str8 sub (- c 97) 1 lower))
-                   ((if (< 64 c) (< c 91) #f) (Str8 sub (- c 65) 1 lower))
-                   ((if (< 47 c) (< c 58) #f) (Str8 str (- c 48)))
-                   (#t "-")))
-          (List range 0 (Str8 length name)))))
-    (if (str=? text "") "mod" text)))
-
 ; The song NAME the module REGION makes, and its samples, each written
 ; to DIR as NAME-NN.wav: (SONG WAVES), WAVES (WAVE (SAMPLE-FORM)) each.
 ; Raises a label 'value for a module of other than four channels or of
@@ -465,13 +285,14 @@
     (def places (List map (fn (_ k) (%md-byte buf (+ at (+ 952 k)))) (List range 0 128)))
     (def patterns (+ 1 (List fold (fn (_ m p) (if (< m p) p m)) 0 places)))
     (when (< size (+ 1084 (* patterns %md-pattern-bytes))) (%md-fail "the module's patterns run past its end"))
-    (def played (%md-played buf at places len))
-    (def rows (first played))
-    (def starts (Vector make (List length rows) #f))
-    (List fold (fn (_ r n) (when (< r (Vector length starts)) (Vector set! r #t starts)) (+ r n)) 0 (rest played))
-    (def columns (%md-columns rows samples starts))
+    (def played (rows-played (fn (_ pos r) (%md-row buf at places pos r)) len (fn (_ pos) %md-rows)))
+    (def rows (%md-cells (first played)))
+    (def columns
+      (rows-columns rows (rows-starts (rest played) (List length rows)) %md-channels
+        (List map (fn (_ h) (pair (< 2 (first h)) (List ref 2 h))) samples) %md-speed
+        (fn (_ p) (%md-clamp %md-bottom %md-top p)) (fn (_ p s) (%md-pc p)) (fn (_ p s) (%md-semi p)) #f))
     (Heap collect)
-    (def wname (%md-wave-name name))
+    (def wname (rows-wave-name name "mod"))
     ; Each sample's first byte, after the patterns and the samples before it.
     (def starts
       (rest (List fold (fn (_ acc h) (pair (+ (first acc) (first h)) (List append (rest acc) (list (first acc)))))
@@ -481,7 +302,7 @@
       (List map
         (fn (_ i)
           (def h (List ref i samples))
-          (def wave (Str8 append wname "-" (%md-two (+ i 1))))
+          (def wave (Str8 append wname "-" (rows-two (+ i 1))))
           (def file (Str8 append wave ".wav"))
           (def n (%md-min (first h) (- (+ at size) (List ref i starts))))
           (sample-write! (%md-pcm buf (List ref i starts) n) n %md-rate (Str8 append dir "/" file))
@@ -494,11 +315,11 @@
       (fn (_ k)
         (def i (int% k 31))
         (def ft (List ref 1 (List ref i samples)))
-        (Str8 append "(instrument s" (%md-two (+ i 1)) "-" (Str8 str (+ 1 (int/ k 31))) " (wave " wname "-" (%md-two (+ i 1)) ")"
+        (Str8 append "(instrument s" (rows-two (+ i 1)) "-" (Str8 str (+ 1 (int/ k 31))) " (wave " wname "-" (rows-two (+ i 1)) ")"
           (if (= ft 0) "" (Str8 append " (detune " (Str8 str (%md-cents ft)) ")"))
           " (release 0) (gain " (Str8 str (int/ 100 %md-channels)) "))")))
-    (def name-of (fn (_ k) (Str8 append "s" (%md-two (+ 1 (int% k 31))) "-" (Str8 str (+ 1 (int/ k 31))))))
-    (def rate (%md-tick-rate %md-tempo))
+    (def name-of (fn (_ k) (Str8 append "s" (rows-two (+ 1 (int% k 31))) "-" (Str8 str (+ 1 (int/ k 31))))))
+    (def rate (rows-tick-rate %md-tempo))
     (list
       (score-song name (Str8 append "(tick-rate " (Str8 str (first rate)) " " (Str8 str (rest rate)) ") (ticks " (Str8 str %md-speed) ")\n  (limit 90 120)")
         (List map (fn (_ c) (instrument (first c))) columns)
