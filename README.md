@@ -149,10 +149,12 @@ The blocks, on Impulse Tracker's keys:
     V  Y X P        mark from the cursor; copy, cut, paste
     Delete          clear the block marked
 
-(volume, global volume, pan, C-5 speed, loop, forwards or ping-pong,
-sustain loop, vibrato),
-(volume, global volume, pan, C-5 speed, loop, sustain loop, vibrato),
-left and right change one, and the sound is drawn beneath.
+F3's samples, on Schism Tracker's keys: Enter lists the sound files of
+the sample's folder to load another in its place, Insert those of the
+song's folder for a new sample; Tab walks a sample's settings (volume,
+global volume, pan, C-5 speed, loop, forwards or ping-pong, sustain
+loop, vibrato), left and right change one, and the sound is drawn
+beneath.
 
     Alt-G Alt-I Alt-H                    reverse, upside down, centre the sound
     Alt-M           amplify; the loudest it can be is offered

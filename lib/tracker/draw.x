@@ -703,10 +703,18 @@
                         (if (= r row) (%style st (lit heading)) 0))))
                   (List range 0 (- thigh 1)))))))))
 
-; F9's list from row TOP, HIGH rows: the folder on the first, in the
-; heading's colour, and its entries beneath as tui/menu draws them, the
-; rows they are drawn on kept for the keys, each row a target of the
-; mouse.
+; The heading of the list of files FOR is: F9's songs, or F3's sounds,
+; for a new sample or the sample NAME.
+(def %files-title
+  (fn (_ for)
+    (match ((eq? for (lit song)) "Load")
+           ((null? (rest for)) "Load a new sample")
+           (#t (Str8 append "Load a sound for " (rest for))))))
+
+; F9's or F3's list from row TOP, HIGH rows: its heading and folder on
+; the first, in the heading's colour, and its entries beneath as
+; tui/menu draws them, the rows they are drawn on kept for the keys,
+; each row a target of the mouse.
 (def %draw-files!
   (fn (_ st screen top high)
     (def f (%get st %files))
@@ -714,8 +722,8 @@
     (def rows (%max 1 (- high 1)))
     (def cols (Screen cols screen))
     (Menu go! m (Menu cursor m) rows)
-    (%put! st %files (list (first f) m rows (List ref 3 f)))
-    (Screen put screen top 0 (Str8 append "Load  " (first f)) (%style st (lit heading)))
+    (%put! st %files (List update 2 rows f))
+    (Screen put screen top 0 (Str8 append (%files-title (List ref 4 f)) "  " (first f)) (%style st (lit heading)))
     (%target! st (lit files) (+ top 1) (+ (+ top 1) rows) 0 cols (Menu top m))
     (Tile draw (Menu tile m cols rows) screen (+ top 1) 0)))
 

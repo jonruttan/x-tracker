@@ -46,7 +46,7 @@
 (import tracker/sample sample-copy sample-crossfade sample-pingpong? sample-cut sample-resample sample-reverse sample-invert sample-centre sample-normalise
   sample-amplify sample-silence sample-fade sample-peak sample-write! sample-setting sample-set-setting sample-loop sample-set-loop)
 (import tracker/help help-index help-topic help-topics help-on)
-(import tracker/load load-dir load-entries)
+(import tracker/load load-dir load-entries load-songs load-sounds)
 (import tui/menu Menu)
 (import x/type/path)
 (import tracker/cell cell-parts cell-join cell-note?)
@@ -1282,7 +1282,7 @@
       ((eq? key (lit f8)) (do (%stop! st) #t))
       ((if (eq? key (lit ctrl-s)) #t (eq? key (lit f10))) (do (%write! st ()) #t))
       ((if (eq? key (lit f9)) #t (eq? key (lit clear)))
-        (do (%files-open! st (load-dir (%get st %path)) (if (null? (%get st %path)) () (Path basename (%get st %path)))) #t))
+        (do (%files-open! st (load-dir (%get st %path)) (if (null? (%get st %path)) () (Path basename (%get st %path))) (lit song)) #t))
       ((eq? key (lit kill-word)) (do (%put! st %input (pair (lit command) (Str8 append "w " (if (null? (%get st %path)) "" (%get st %path))))) #t))
       ((eq? key (lit ctrl-n)) (do (%new-cmd! st) #t))
       ((eq? key (lit ctrl-q)) (do (%quit! st #f) #t))
@@ -2178,7 +2178,7 @@
     (def frames (fn (_) ((fn (_ d) (if (null? d) 1 (List ref 1 d))) (%sound st w))))
     (def typed (fn (_ text) (%put! st %input (pair (lit command) text))))
     (match
-      ((if (eq? key (lit insert)) #t (null? w)) (when (List includes? key (list (lit insert) (lit enter))) (typed "sample ")))
+      ((if (eq? key (lit insert)) #t (null? w)) (when (List includes? key (list (lit insert) (lit enter))) (%sound-files! st ())))
       ((eq? key (lit complete)) (%put! st %sample-field (if (null? field) 0 (if (< field (- (List length %sample-fields) 1)) (+ field 1) ()))))
       ((eq? key (lit shift-tab)) (%put! st %sample-field (if (null? field) (- (List length %sample-fields) 1) (if (< 0 field) (- field 1) ()))))
       ((not (null? alt)) (%sound-cmd! st (list (rest alt))))
@@ -2211,8 +2211,7 @@
       ((eq? key (lit down)) (do (%put! st %sample-at (%min (%max 0 (- (List length ws) 1)) (+ at 1))) (%put! st %sample-peaks ())))
       ((null? field)
         (match
-          ((eq? key (lit enter))
-            (typed (Str8 append "sample " (%wave-name w) " " (Str8 join " " (List map %write-form (rest (List ref 2 w)))))))
+          ((eq? key (lit enter)) (%sound-files! st w))
           ((%is? key " ") (%hear-sample! st (%wave-name w) "C4"))
           ((not (null? piano)) (%hear-sample! st (%wave-name w) (%note-for st (rest piano))))
           (#t ())))
@@ -2935,44 +2934,82 @@
       ((eq? key (lit enter)) ((fn (_ i) (close!) (%go-song! st i) (edit-message! st "")) (%get st %pick)))
       (#t (close!)))))
 
-; --- F9: the folders and song files --------------------------------------------
+; --- F9 and F3: the folders and files --------------------------------------------
 
 (def %files-hint "up, down: pick   Enter: open the file, or go into the folder   Escape: close")
+(def %sound-files-hint "up, down: pick   Enter: load the sound, or go into the folder   Escape: close")
 
-; F9 and ctrl-l: DIR's folders and song files (tracker/load) listed in a
-; menu (tui/menu), the cursor on the entry labelled NAME, or the first.
-; A folder that cannot be listed is said, and the list stays as it was.
+; DIR's folders and files (tracker/load) listed in a menu (tui/menu), the
+; cursor on the entry labelled NAME, or the first.  FOR says what the
+; list is for: song, F9's song files to open; or (sample . NAME), F3's
+; sound files to load as the sample NAME, nil for a new one.  A folder
+; that cannot be listed is said, and the list stays as it was.
 (def %files-open!
-  (fn (_ st dir name)
+  (fn (_ st dir name for)
     (%try! st "the folder cannot be listed"
       (fn (_)
-        (def entries (load-entries dir))
+        (def entries (load-entries dir (if (eq? for (lit song)) load-songs load-sounds)))
         (def rows (if (null? (%get st %files)) 1 (List ref 2 (%get st %files))))
         (def m (Menu make entries 0))
         ((fn (_ i) (Menu go! m (if (null? i) 0 i) rows)) (List index-of name (List map (fn (_ e) (first e)) entries)))
-        (%put! st %files (list dir m rows (List length entries)))
-        (edit-message! st %files-hint)
+        (%put! st %files (list dir m rows (List length entries) for))
+        (edit-message! st (if (eq? for (lit song)) %files-hint %sound-files-hint))
         ()))))
 
 (def %files-close! (fn (_ st) (do (%put! st %files ()) (edit-message! st ""))))
 
-; A key while F9 lists a folder, as tui/menu takes it: Enter on a folder
-; lists it, the folder left under the cursor when it is the one above;
-; Enter on a file opens it, as :open does, and the list closes once it
-; is open; Escape closes the list.
+; A key while F9 or F3 lists a folder, as tui/menu takes it: Enter on a
+; folder lists it, the folder left under the cursor when it is the one
+; above; Enter on a file opens it or loads it, and the list closes once
+; it has; Escape closes the list.
 (def %files-key!
   (fn (_ st key)
     (def f (%get st %files))
     (def got (Menu key (List ref 1 f) key (List ref 2 f)))
+    (def for (List ref 4 f))
     (match
       ((null? got) ())
       ((eq? got (lit cancel)) (%files-close! st))
-      ((eq? (first got) (lit up)) (%files-open! st (rest got) (Str8 append (Path basename (first f)) "/")))
-      ((eq? (first got) (lit dir)) (%files-open! st (rest got) ()))
-      (#t (do (%open-cmd! st (list (rest got)))
-              (when (%same-path? (%get st %path) (rest got)) (do (%put! st %files ()) ())))))))
+      ((eq? (first got) (lit up)) (%files-open! st (rest got) (Str8 append (Path basename (first f)) "/") for))
+      ((eq? (first got) (lit dir)) (%files-open! st (rest got) () for))
+      ((eq? for (lit song))
+        (do (%open-cmd! st (list (rest got)))
+            (when (%same-path? (%get st %path) (rest got)) (do (%put! st %files ()) ()))))
+      (#t (%load-sound! st (rest for) (rest got))))))
 
 (def %same-path? (fn (_ a b) (if (null? a) #f (str=? a b))))
+
+; F3's Enter and Insert: the folder of sample W's file listed, the cursor
+; on it, to load another sound in its place; for no sample, the folder of
+; the file edited, to load a new one.
+(def %sound-files!
+  (fn (_ st w)
+    (def songs (load-dir (%get st %path)))
+    (if (null? w) (%files-open! st songs () (pair (lit sample) ()))
+      ((fn (_ file)
+         (%files-open! st (Path norm (Path join songs (load-dir file))) (Path basename file) (pair (lit sample) (%wave-name w))))
+       (List ref 1 (List ref 2 w))))))
+
+; The sound file PATH kept as the sample NAME, as :sample NAME FILE does,
+; FILE named from the folder of the file edited; for no NAME, a new sample
+; named for the file, a word, with -2 or more after it where that is
+; taken.  The list closes and the sample is picked once it is kept.
+(def %load-sound!
+  (fn (_ st name path)
+    (def songs (Path norm (load-dir (%get st %path))))
+    (def file (guard (e ()) (Path relpath songs (Path norm path))))
+    (def word (Str8 join "-" (List filter (fn (_ s) (not (str=? s ""))) (Str8 split " " (Path basename (Path strip-ext path))))))
+    (def taken (List map %wave-name (file-waves (%get st %doc))))
+    (def as (match ((not (null? name)) name)
+                   ((List includes? word taken) (%copy-name word taken))
+                   (#t word)))
+    (def kept? (fn (_) ((fn (_ w) (if (null? w) #f (str=? (List ref 1 (List ref 2 w)) file))) (file-wave (%get st %doc) as))))
+    (match
+      ((null? file) (edit-message! st (Str8 append path " cannot be named from the folder of the song.")))
+      (#t (do (%sample-cmd! st (list as file))
+              (when (kept?)
+                (do (%put! st %files ())
+                    ((fn (_ i) (unless (null? i) (%put! st %sample-at i))) (List index-of as (List map %wave-name (%samples st)))))))))))
 
 
 (provide tracker/edit edit-make edit-feed! edit-settle! edit-tick! edit-key! edit-history-open!
