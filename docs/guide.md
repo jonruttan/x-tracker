@@ -547,7 +547,15 @@ The sound is edited on Schism Tracker's keys:
     Alt-V  the loop crossfaded: its end faded into the frames before it
     Alt-O  write it to its WAV file               ctrl-z  undo an edit
 
-The list is edited on Schism Tracker's keys too:
+The list is edited on Schism Tracker's keys too.  Enter lists the
+folder of the sample's file, as F9 lists songs: the folder above, its
+folders, then its sound files (WAV, AIFF, FLAC, Ogg Vorbis, MP3), the
+cursor on the sample's file.  Enter on a file loads it in the sample's
+place, as `:sample NAME FILE` does, the file named from the song's
+folder; its settings are kept.  Insert, or Enter with no sample, lists
+the song's folder for a new sample, named for its file: spaces become
+`-`, and `-2` or more goes after a name that is taken.
+
 
     Alt-D  drop the sample; its WAV file is kept, and an instrument
            that plays it keeps it from being dropped

@@ -107,7 +107,7 @@
         (list () "Enter G" "edit the pattern heard, at the row heard")
         (list () "+ -" "play the place after, before, in the order")
         "Samples (F3)"
-        (list () "up down" "pick a sample; Enter its :sample, Insert a new one")
+        (list () "up down" "pick a sample; Enter loads another sound for it, Insert a new one, from a list of sound files")
         (list () "Tab Shift-Tab" "the next setting, the one before; past the last, the list again")
         (list () "left right  Alt-left Alt-right" "the setting down, up; a step at a time, with Alt a big step")
         (list () "Space" "on a pan or a sustain loop, turn it on or off; on a loop, on, then ping-pong, then off; else hear the sample")

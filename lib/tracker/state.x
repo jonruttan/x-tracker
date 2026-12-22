@@ -70,7 +70,7 @@
 (def %history-path 50) ; the file the history is kept in, or nil
 (def %prop-at 51) ; on F4, the prop picked, its place among the instrument's; (add I . AT) while the Ith of the props it lacks is picked to add; nil while the list has the keys
 (def %play-mark 52) ; (AT PATTERN ROW) Ctrl-F7 marked for F7 to play from, AT its place in the order or nil; or nil
-(def %files 53) ; (DIR MENU ROWS COUNT) while F9 lists DIR's folders and song files, MENU a tui/menu drawn ROWS high over COUNT entries; or nil
+(def %files 53) ; (DIR MENU ROWS COUNT FOR) while F9 or F3 lists DIR's folders and files, MENU a tui/menu drawn ROWS high over COUNT entries, FOR song or (sample . NAME); or nil
 (def %slots 54)
 
 (def %get (fn (_ st i) (Vector ref i st)))
