@@ -439,4 +439,11 @@
         (rest played))
       waves)))
 
-(provide tracker/s3m s3m-module? s3m-song)
+; The table's notes, its period of note J above C-0 on a sample of
+; C2SPD, and period P's pitch in cents above C-0 on one: an XM's Amiga
+; periods are these at 8363.
+(def s3m-notes %s3-notes)
+(def s3m-period %s3-period)
+(def s3m-pc %s3-pc)
+
+(provide tracker/s3m s3m-module? s3m-song s3m-notes s3m-period s3m-pc)

@@ -12,7 +12,8 @@
 ;   (PERIOD SAMPLE VOLUME OP ...)
 ;
 ; PERIOD the note's, in the format's own units, 0 for none; SAMPLE from
-; 1, 0 for none; VOLUME 0 to 64, -1 for none; and each OP (KIND . ARG)
+; 1, 0 for none, below 0 the sample of that number the note plays where
+; the module names none; VOLUME 0 to 64, -1 for none; and each OP (KIND . ARG)
 ; an effect, its memory ("00 is the one before") already the format's:
 ;
 ;   rows-speed N         the ticks a row, from this row (/k)
@@ -277,7 +278,8 @@
            (fn (_ c)
              (def n (List ref c notes))
              (def np (first n))
-             (def s (List ref 1 n))
+             (def named (List ref 1 n))
+             (def s (if (< named 0) (- 0 named) named))
              (def nv (List ref 2 n))
              (when (< 0 s) (Vector set! c s cur))
              (def s1 (Vector ref c cur))
@@ -293,7 +295,7 @@
                (Vector set! c k on)
                (Vector set! c #f arp)
                (at! goal c 0)
-               (strike! c i k s1 np (if (< -1 nv) nv (if (if keep (= s 0) #f) (Vector ref c vol) (rest h))))
+               (strike! c i k s1 np (if (< -1 nv) nv (if (if keep (< named 1) #f) (Vector ref c vol) (rest h))))
                ((fn (_ d) (unless (null? d) (put! k i (Str8 append "/d" (Str8 str d))))) (rows-op n rows-delay)))
              (def k1 (Vector ref c on))
              (when (if (< -1 k1) (not (Vector ref c cut)) #f)
