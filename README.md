@@ -358,6 +358,29 @@ is the one before.  Not read: AdLib instruments, the pan, the global
 volume past the header's, tremolo (R), tremor (I), a retrigger's volume
 change, the sample offset (O), the pattern loop (SB) and S1 to S4.
 
+A FastTracker 2 module (`.xm`) is read the same way, its layout from
+Mr.H's XM format description and Matti Hamalainen's "Complete" XM
+specification, its effects from OpenMPT's Effect Reference.  Each
+sample of an XM instrument is an instrument here, the note choosing
+which plays, written as a WAV file at the rate its C-4 plays, its
+relative note and finetune in it; a ping-pong loop is written out.  Of
+either frequency table a slide's unit is 1/16 of a semitone.  The
+volume envelope is the instrument's `(env)`, to its sustain point or
+its loop's end, a frame a tick at the song's first BPM; let go, it
+fades over its `(release)`, the fadeout or the envelope's fall to 0,
+the sooner, and a key off of an instrument of no envelope cuts it.  A
+sample's pan is the instrument's `(pan)`.  The effects are read as a
+MOD's and an S3M's: an arpeggio (0), slides (1, 2, E1, E2, X1, X2), a
+tone portamento (3, 5), a vibrato (4, 6), volume slides (A, EA, EB and
+the volume column's), jumps and breaks (B, D), a volume (C and the
+volume column's), a retrigger (E9, R), a cut (EC) and key off (K), a
+delay (ED), a pattern delay (EE), and the speed and BPM (F).  Not read:
+the pan envelope and pan effects, the instrument's vibrato, tremolo
+(7), the sample offset (9), the global volume (G, H), the envelope's
+position (L), tremor (T), a retrigger's volume change, the pattern loop
+(E6), the volume column's vibrato and tone portamento, and E3, E4, E5,
+E7 and E8.
+
     HVSC_BASE=~/C64Music x -l tracker -- import tune.sid -o songs.xon
 
 Both cut the song into patterns, each written once and named again in

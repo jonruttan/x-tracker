@@ -149,6 +149,67 @@
 ; notes, (ROW CHANNEL NOTE INSTRUMENT VOLUME COMMAND INFO) each, 255
 ; for no NOTE or VOLUME and 0 for no COMMAND, packed as the file packs
 ; them.
+; A FastTracker 2 module's bytes, (BUF 0 LEN), of CHANNELS channels, its
+; ticks a row SPEED and its BPM, LINEAR its frequency table: ORDERS the
+; order list; PATTERNS (ROWS NOTES) each, NOTES (ROW CHANNEL NOTE
+; INSTRUMENT VOLUME EFFECT PARAMETER) each, packed as the file packs
+; them, a 0 not written; INSTRUMENTS (SAMPLES KEYS ENV FADEOUT) each,
+; KEYS the sample of each of 96 notes (all the first for nil), ENV
+; (POINTS SUSTAIN LOOP-END TYPE) or nil, SAMPLES (DELTAS VOLUME FINETUNE
+; TYPE PAN RELATIVE LOOP-START LOOP-LENGTH) each, DELTAS its data's bytes.
+(def spec-xm
+  (fn (_ channels speed bpm linear orders patterns instruments)
+    (import x/core/doors char->int str-byte-ref)
+    (def u16 (fn (_ n) (list (int% n 256) (int/ n 256))))
+    (def u32 (fn (_ n) (List append (u16 (int% n 65536)) (u16 (int/ n 65536)))))
+    (def s8 (fn (_ n) (if (< n 0) (+ n 256) n)))
+    (def text (fn (_ s n) (List append (List map (fn (_ k) (char->int (str-byte-ref s k))) (List range 0 (Str8 length s))) (List repeat (- n (Str8 length s)) 0))))
+    (def pattern
+      (fn (_ p)
+        (def rows (first p))
+        (def notes (List ref 1 p))
+        (def data
+          (List flat-map
+            (fn (_ i)
+              ((fn (_ n)
+                 (if (null? n) (list 128)
+                   ((fn (_ vals)
+                      (List append
+                        (list (+ 128 (List fold (fn (_ m k) (if (< 0 (List ref k vals)) (+ m (List ref k (list 1 2 4 8 16))) m)) 0 (List range 0 5))))
+                        (List filter (fn (_ v) (< 0 v)) vals)))
+                    (List drop 2 n))))
+               (List find (fn (_ n) (= (+ (* channels (first n)) (List ref 1 n)) i)) notes)))
+            (List range 0 (* rows channels))))
+        (List append (u32 9) (list 0) (u16 rows) (u16 (List length data)) data)))
+    (def sample-head
+      (fn (_ s)
+        (List append (u32 (List length (first s))) (u32 (List ref 6 s)) (u32 (List ref 7 s))
+          (list (List ref 1 s) (s8 (List ref 2 s)) (List ref 3 s) (List ref 4 s) (s8 (List ref 5 s)) 0) (List repeat 22 0))))
+    (def instrument
+      (fn (_ ins)
+        (def smps (first ins))
+        (def keys (List ref 1 ins))
+        (def env (List ref 2 ins))
+        (def pts (if (null? env) () (first env)))
+        (if (null? smps) (List append (u32 29) (List repeat 23 0) (u16 0))
+          (List append (u32 243) (List repeat 23 0) (u16 (List length smps)) (u32 40)
+            (if (null? keys) (List repeat 96 0) keys)
+            (List flat-map (fn (_ p) (List append (u16 (first p)) (u16 (List ref 1 p)))) pts) (List repeat (* 4 (- 12 (List length pts))) 0)
+            (List repeat 48 0)
+            (list (List length pts) 0
+                  (if (null? env) 0 (List ref 1 env)) 0 (if (null? env) 0 (List ref 2 env)) 0 0 0
+                  (if (null? env) 0 (List ref 3 env)) 0 0 0 0 0)
+            (u16 (List ref 3 ins)) (u16 0)
+            (List flat-map sample-head smps)
+            (List flat-map first smps)))))
+    (Bytes of-list
+      (List append (text "Extended Module: " 17) (text "t" 20) (list 26) (text "spec" 20) (u16 0x0104) (u32 276)
+        (u16 (List length orders)) (u16 0) (u16 channels) (u16 (List length patterns)) (u16 (List length instruments))
+        (u16 (if linear 1 0)) (u16 speed) (u16 bpm)
+        orders (List repeat (- 256 (List length orders)) 0)
+        (List flat-map pattern patterns)
+        (List flat-map instrument instruments)))))
+
 (def spec-s3m
   (fn (_ samples orders patterns speed flags)
     (def u16 (fn (_ n) (list (int% n 256) (int/ n 256))))
