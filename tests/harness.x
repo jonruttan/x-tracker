@@ -264,3 +264,78 @@
         (List flat-map (fn (_ k) (instrument (List ref k samples) (List ref k datas-at))) (List range 0 count))
         (List flat-map (fn (_ b) b) packs)
         (List flat-map (fn (_ b) b) datas)))))
+
+; An Impulse Tracker module's bytes, (BUF 0 LEN), its header's FLAGS and
+; CMWT, its ticks a row SPEED and its TEMPO: ORDERS the order list;
+; PATTERNS (ROWS NOTES) each, NOTES (ROW CHANNEL NOTE INSTRUMENT VOLUME
+; COMMAND VALUE) each, -1 for no NOTE or VOLUME and 0 for no INSTRUMENT
+; or COMMAND, each written with its mask; INSTRUMENTS (NNA DCT DCA
+; FADEOUT KEYS ENV) each, KEYS the (NOTE SAMPLE) of each of 120 notes
+; (each note of sample 1 for nil), ENV (POINTS FLAGS LOOP-START LOOP-END
+; SUSTAIN-START SUSTAIN-END) or nil, POINTS ((TICK VALUE) ...); SAMPLES
+; (BYTES FRAMES VOLUME C5SPEED FLAGS CVT LOOP-START LOOP-END) each,
+; BYTES its data as the file has it, its loop its sustain loop too.
+(def spec-it
+  (fn (_ flags cmwt speed tempo orders patterns instruments samples)
+    (import x/core/doors char->int str-byte-ref)
+    (def u16 (fn (_ n) (list (int% n 256) (int/ n 256))))
+    (def u32 (fn (_ n) (List append (u16 (int% n 65536)) (u16 (int/ n 65536)))))
+    (def tag (fn (_ s) (List map (fn (_ k) (char->int (str-byte-ref s k))) (List range 0 4))))
+    (def offsets
+      (fn (_ start blocks)
+        (rest (List fold (fn (_ acc b) (pair (+ (first acc) (List length b)) (List append (rest acc) (list (first acc)))))
+                (pair start ()) blocks))))
+    (def cell
+      (fn (_ n)
+        (def note (List ref 2 n))
+        (def ins (List ref 3 n))
+        (def vol (List ref 4 n))
+        (def cmd (List ref 5 n))
+        (List append
+          (list (+ 129 (List ref 1 n)) (+ (if (< -1 note) 1 0) (+ (if (< 0 ins) 2 0) (+ (if (< -1 vol) 4 0) (if (< 0 cmd) 8 0)))))
+          (if (< -1 note) (list note) ()) (if (< 0 ins) (list ins) ()) (if (< -1 vol) (list vol) ())
+          (if (< 0 cmd) (list cmd (List ref 6 n)) ()))))
+    (def pattern
+      (fn (_ p)
+        (def data
+          (List flat-map
+            (fn (_ r) (List append (List flat-map cell (List filter (fn (_ n) (= (first n) r)) (List ref 1 p))) (list 0)))
+            (List range 0 (first p))))
+        (List append (u16 (List length data)) (u16 (first p)) (list 0 0 0 0) data)))
+    (def envelope
+      (fn (_ env)
+        (if (null? env) (List repeat 82 0)
+          (List append (list (List ref 1 env) (List length (first env)) (List ref 2 env) (List ref 3 env) (List ref 4 env) (List ref 5 env))
+            (List flat-map (fn (_ p) (pair (List ref 1 p) (u16 (first p)))) (first env))
+            (List repeat (* 3 (- 25 (List length (first env)))) 0) (list 0)))))
+    (def instrument
+      (fn (_ ins)
+        (def keys (List ref 4 ins))
+        (List append (tag "IMPI") (List repeat 12 0) (list 0 (first ins) (List ref 1 ins) (List ref 2 ins)) (u16 (List ref 3 ins))
+          (list 0 60 128 128 0 0) (u16 0) (list 0 0) (List repeat 26 0) (list 0 0 0 0) (u16 0)
+          (if (null? keys) (List flat-map (fn (_ j) (list j 1)) (List range 0 120)) (List flat-map (fn (_ k) k) keys))
+          (envelope (List ref 5 ins)) (List repeat 164 0) (List repeat 4 0))))
+    (def pats (List map pattern patterns))
+    (def ni (List length instruments))
+    (def ns (List length samples))
+    (def base (+ 192 (+ (List length orders) (* 4 (+ ni (+ ns (List length patterns)))))))
+    (def pats-at (offsets (+ base (+ (* 554 ni) (* 80 ns))) pats))
+    (def datas-at (offsets (+ base (+ (* 554 ni) (+ (* 80 ns) (List fold (fn (_ n b) (+ n (List length b))) 0 pats)))) (List map first samples)))
+    (def head
+      (fn (_ s at)
+        (List append (tag "IMPS") (List repeat 12 0) (list 0 64 (List ref 4 s) (List ref 2 s)) (List repeat 26 0) (list (List ref 5 s) 0)
+          (u32 (List ref 1 s)) (u32 (List ref 6 s)) (u32 (List ref 7 s)) (u32 (List ref 3 s)) (u32 (List ref 6 s)) (u32 (List ref 7 s))
+          (u32 at) (list 0 0 0 0))))
+    (Bytes of-list
+      (List append (tag "IMPM") (List repeat 26 0) (u16 0)
+        (u16 (List length orders)) (u16 ni) (u16 ns) (u16 (List length patterns)) (u16 0x0214) (u16 cmwt) (u16 flags) (u16 0)
+        (list 128 48 speed tempo 128 0) (u16 0) (u32 0) (u32 0)
+        (List repeat 64 32) (List repeat 64 64)
+        orders
+        (List flat-map u32 (List map (fn (_ k) (+ base (* 554 k))) (List range 0 ni)))
+        (List flat-map u32 (List map (fn (_ k) (+ base (+ (* 554 ni) (* 80 k)))) (List range 0 ns)))
+        (List flat-map u32 pats-at)
+        (List flat-map instrument instruments)
+        (List flat-map (fn (_ k) (head (List ref k samples) (List ref k datas-at))) (List range 0 ns))
+        (List flat-map (fn (_ b) b) pats)
+        (List flat-map first samples)))))

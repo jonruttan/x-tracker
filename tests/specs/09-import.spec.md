@@ -97,7 +97,7 @@ a tune's 6502 code.
              (guard (e (e msg)) (import-song (Bytes of-list (list 80 75 3 4 0 0)) "x" 4 0 1 ()))))
 ```
 ---
-    ("x-tracker: not a MIDI file" "x-tracker: a MIDI file of format 2 is not imported; 0 and 1 are" "x-tracker: the MIDI file has no notes" "x-tracker: not a file import reads: a MIDI file (.mid), a SID file (.sid) or a module (.mod, .s3m, .xm)")
+    ("x-tracker: not a MIDI file" "x-tracker: a MIDI file of format 2 is not imported; 0 and 1 are" "x-tracker: the MIDI file has no notes" "x-tracker: not a file import reads: a MIDI file (.mid), a SID file (.sid) or a module (.mod, .s3m, .xm, .it)")
 
 ## SID
 
@@ -635,6 +635,137 @@ second.
 ```
 ---
     (('a-tune-01) #t "x-tracker: not a FastTracker 2 module (Extended Module)" "x-tracker: a module's samples are written beside a song file: import FILE -o OUT.xon")
+
+## IT
+
+The modules (spec-it) are of speed 6 and tempo 125: 2 x 125 / 5 is 50
+ticks a second, a tick 20 ms.  C-5, note 60, plays a sample at its
+C5Speed, the tracker's C4.  A note of linear slides is 7680 - 64 x its
+note, its cents above the tracker's C0 100 x (7680 - PERIOD) / 64 -
+1200.
+
+### an IT note rings on by its instrument's new note action, a past note in a column of its own
+
+Instrument 1 plays sample 1 below C-6 and sample 2 from it, its new
+note action a note off, its envelope (0 0) (4 64) (10 32) (20 0), on
+with a sustain loop at the third point: ticks 0, 4 and 10 are 0, 80
+and 200 ms, 64 and 32 100 and 50 percent.  Let go, the fadeout of 64
+takes 1024 / 64 = 16 ticks, and the next point of 0 is 10 ticks on,
+200 ms, the sooner.  Instrument 2 plays sample 3, looped, of no
+envelope or fadeout; it rings on (continue), and a note of its
+instrument and note again is let go (DCT note, DCA note off).  Two
+channels of full volumes, each a gain of 50.
+
+Channel 1: C-5, D-5 and E-5 of instrument 1 at sample 1's volume, 48,
+75 percent, each let go when the next is struck and ringing over its
+release, 10 ticks: at row 1 the first rings to tick 16, so D-5 takes a
+column more, and at row 2 both do, so E-5 takes a third; then a note
+off.  Channel 2: C-5 of instrument 2 at sample 3's 32, 50 percent;
+C-5 again, which duplicates it, let go of no release, so free and
+struck in its column; D-5, which does not, so C-5 rings on and D-5
+takes a column more; S70, the past note cut.
+
+```tracker
+(import x/core/doors char->int str-byte-ref)
+(def dir (Str8 append ((fn (_ d) (if (null? d) "/tmp" d)) (Sys getenv "TMPDIR")) "/x-tracker-spec-it"))
+(unless (File exists? dir) (File mkdir dir))
+(def it (spec-it 12 0x214 6 125 (list 0)
+  (list (list 4 (list (list 0 0 60 1 -1 0 0) (list 1 0 62 1 -1 0 0) (list 2 0 64 1 -1 0 0) (list 3 0 255 0 -1 0 0)
+                      (list 0 1 60 2 -1 0 0) (list 1 1 60 2 -1 0 0) (list 2 1 62 2 -1 0 0) (list 3 1 -1 0 -1 19 0x70))))
+  (list (list 2 0 0 64 (List map (fn (_ j) (list j (if (< j 72) 1 2))) (List range 0 120))
+              (list (list (list 0 0) (list 4 64) (list 10 32) (list 20 0)) 5 0 0 2 2))
+        (list 1 1 1 0 (List map (fn (_ j) (list j 3)) (List range 0 120)) ()))
+  (list (list (list 64 64 0 64) 4 48 8363 1 1 0 0)
+        (list (list 64) 1 32 16726 1 1 0 0)
+        (list (list 64 0) 2 32 8363 17 1 0 2))))
+(def made (it-song it "t" dir))
+(def s (first made))
+(def wav (fn (_ f) (player-wav (Str8 append dir "/" f))))
+(def highs (fn (_ d) (List map (fn (_ k) (char->int (str-byte-ref (List ref 2 d) (+ 1 (* 2 k))))) (List range 0 (List ref 1 d)))))
+(write (list (song-patterns s) (song-instrument-text s "i01s01-1") (song-instrument-text s "i02s03-2")
+             (List ref 1 made) (highs (wav "t-01.wav"))))
+```
+---
+    ((("p1" ("i01s01-1" "C4:75" "./c0" "." ".") ("i02s03-2" "C4:50" "C4:50" "." "./c0") ("i01s01-1-1" "." "D4:75" "./c0" ".") ("i01s01-1-2" "." "." "E4:75" "./c0") ("i02s03-2-1" "." "." "D4:50" "."))) "(instrument i01s01-1 (wave t-01) (env (0 0) (80 100) (200 50)) (release 200) (gain 50))" "(instrument i02s03-2 (wave t-03) (release 0) (gain 50))" (("t-01" (('sample "t-01.wav"))) ("t-03" (('sample "t-03.wav" 0 2)))) (64 64 0 64))
+
+### an IT module of samples alone slides by its periods and fades by its volumes, a value of 0 the one before
+
+A row slides 5 ticks; a unit is 4 of the period's.  Channel 1: C-5,
+period 3840, and E02 8 a tick to 3880, 4737 cents, 63 down; F00 is
+E's 2 again, back to 3840, 63 up; the volume column's 107, 4 x 2
+of E's, 32 a tick to 4000, 4550 cents, 250 down; EF3 12 once to 4012,
+4531 cents, 19 more.  Channel 2: volume 32 (5000 of the gain), D04 to
+12, a fade of 1875 over 5000, 38; the volume column's 87 2 up a tick to
+22, 181; its 66 1 up once to 23, 105; and T80h a tempo of 128, 256/5
+ticks a second.
+
+```tracker
+(def dir (Str8 append ((fn (_ d) (if (null? d) "/tmp" d)) (Sys getenv "TMPDIR")) "/x-tracker-spec-it"))
+(unless (File exists? dir) (File mkdir dir))
+(def it (spec-it 8 0x214 6 125 (list 0)
+  (list (list 4 (list (list 0 0 60 1 -1 5 2) (list 1 0 -1 0 -1 6 0) (list 2 0 -1 0 107 0 0) (list 3 0 -1 0 -1 5 0xF3)
+                      (list 0 1 60 1 32 0 0) (list 1 1 -1 0 -1 4 4) (list 2 1 -1 0 87 0 0) (list 3 1 -1 0 66 20 0x80))))
+  ()
+  (list (list (list 64 64 0 64) 4 64 8363 1 1 0 0))))
+(write (song-patterns (first (it-song it "fx" dir))))
+```
+---
+    (("p1" ("s01-1" "C4/s-63" "./s63" "./s-250" "./s-19/m256,5") ("s01-2" "C4:50" "./f38" "./f181" "./f105")))
+
+### of Amiga slides a period is Scream Tracker 3's on the C5Speed; a compressed sample's frames are its changes, twice with delta, and a ping-pong loop is written out
+
+C-5 is period 1712 and C-6 856, as in tracker/s3m.  Sample 1 is
+compressed, a block of 6 bytes: of 9 bits 1; then 258, its top bit
+set, a width of 3; of 3 bits -1, 1 and -1; then 4, a change, its next
+3 bits 7, a width of 8 and one more, 9; and 5 of 9 bits: frames 1, 0,
+1, 0 and 5.  Sample 2 is its bits with delta, each frame a change once
+more: 1, 1, 2, 2, 7.  Sample 3 is unsigned, 128 to 168 by 10 the frames
+0 to 40, its ping-pong loop frames 1 to 3: written out it is 0, 10, 20,
+30 and then 20 back, looped from 1 to 5.  Sample 4 is 16-bit, words of
+256 and 512, high bytes 1 and 2.  A03 is 3 ticks a row; SC0 a cut at 1;
+SD0 a delay of 1; T80h a tempo of 128.
+
+```tracker
+(import x/core/doors char->int str-byte-ref)
+(def dir (Str8 append ((fn (_ d) (if (null? d) "/tmp" d)) (Sys getenv "TMPDIR")) "/x-tracker-spec-it"))
+(unless (File exists? dir) (File mkdir dir))
+(def packed (list 6 0 0x01 0x04 0x3E 0xE7 0x0B 0x00))
+(def it (spec-it 0 0x214 6 125 (list 0)
+  (list (list 3 (list (list 0 0 60 1 -1 1 3) (list 1 0 -1 0 -1 19 0xC0) (list 2 0 72 3 -1 0 0)
+                      (list 0 1 60 2 -1 19 0xD0) (list 1 1 -1 0 -1 20 0x80) (list 2 1 60 4 -1 0 0))))
+  ()
+  (list (list packed 5 64 8363 9 1 0 0)
+        (list packed 5 64 8363 9 5 0 0)
+        (list (list 128 138 148 158 168) 5 64 8363 81 0 1 4)
+        (list (list 0 1 0 2) 2 64 8363 3 1 0 0))))
+(def made (it-song it "am" dir))
+(def wav (fn (_ f) (player-wav (Str8 append dir "/" f))))
+(def highs (fn (_ d) (List map (fn (_ k) (char->int (str-byte-ref (List ref 2 d) (+ 1 (* 2 k))))) (List range 0 (List ref 1 d)))))
+(write (list (song-patterns (first made)) (List ref 1 made)
+             (highs (wav "am-01.wav")) (highs (wav "am-02.wav")) (highs (wav "am-03.wav")) (highs (wav "am-04.wav"))
+             (first (wav "am-04.wav"))))
+```
+---
+    ((("p1" ("s01-1" "C4/k3" "./c1/m256,5" "./c0") ("s02-2" "C4/d1" "." "./c0") ("s03-1" "." "." "C5") ("s04-2" "." "." "C4"))) (("am-01" (('sample "am-01.wav"))) ("am-02" (('sample "am-02.wav"))) ("am-03" (('sample "am-03.wav" 1 5))) ("am-04" (('sample "am-04.wav")))) (1 0 1 0 5) (1 1 2 2 7) (0 10 20 30 20) (1 2) 8363)
+
+### import writes an IT module's samples beside the song file and their waves into it; what is none is refused
+
+```tracker
+(def dir (Str8 append ((fn (_ d) (if (null? d) "/tmp" d)) (Sys getenv "TMPDIR")) "/x-tracker-spec-it"))
+(unless (File exists? dir) (File mkdir dir))
+(def path (spec-write-bytes! (Str8 append dir "/a tune.it")
+            (spec-it 8 0x214 6 125 (list 0) (list (list 1 (list (list 0 0 60 1 -1 0 0)))) ()
+              (list (list (list 64) 1 64 8363 1 1 0 0)))))
+(def out (Str8 append dir "/it.xon"))
+(when (File exists? out) (File unlink out))
+(import-file! path out () 4 0 () ())
+(write (list (List map (fn (_ w) (List ref 1 w)) (file-waves (file-read out)))
+             (File exists? (Str8 append dir "/a-tune-01.wav"))
+             (guard (e (e msg)) (it-song (spec-sid "PSID" 0x1000 0x1000 0x1000 (list 0x60)) "x" dir))
+             (guard (e (e msg)) (import-song (import-bytes path) "x" 4 0 1 ()))))
+```
+---
+    (('a-tune-01) #t "x-tracker: not an Impulse Tracker module (IMPM)" "x-tracker: a module's samples are written beside a song file: import FILE -o OUT.xon")
 
 ## the command line
 
