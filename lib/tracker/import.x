@@ -8,8 +8,8 @@
 ;
 ; A file is known by its first bytes, not its name: "MThd" is a Standard
 ; MIDI File (tracker/midi), "PSID" or "RSID" a C64 SID tune (tracker/sid),
-; and "M.K." at byte 1080, "SCRM" at 44 or "Extended Module: " a module
-; (tracker/mod, tracker/s3m, tracker/xm).  The song it makes is
+; and "M.K." at byte 1080, "SCRM" at 44, "Extended Module: " or "IMPM" a
+; module (tracker/mod, tracker/s3m, tracker/xm, tracker/it).  The song it makes is
 ; added to a song file, after its songs, as :w writes one; a file with a
 ; song of that name already is refused, so an import never takes a
 ; song's place.  A module's samples are written beside the song file,
@@ -26,6 +26,7 @@
 (import tracker/mod mod-module? mod-song)
 (import tracker/s3m s3m-module? s3m-song)
 (import tracker/xm xm-module? xm-song)
+(import tracker/it it-module? it-song)
 
 (def %im-fail (fn (_ what) (Err raise (lit value) (Str8 append "x-tracker: " what) ())))
 
@@ -50,9 +51,9 @@
   (fn (_ region name rows tune seconds say)
     (match ((%im-starts? region "MThd") (midi-song region name rows))
            ((if (%im-starts? region "PSID") #t (%im-starts? region "RSID")) (sid-song region name tune seconds say))
-           ((if (mod-module? region) #t (if (s3m-module? region) #t (xm-module? region)))
+           ((if (mod-module? region) #t (if (s3m-module? region) #t (if (xm-module? region) #t (it-module? region))))
              (%im-fail "a module's samples are written beside a song file: import FILE -o OUT.xon"))
-           (#t (%im-fail "not a file import reads: a MIDI file (.mid), a SID file (.sid) or a module (.mod, .s3m, .xm)")))))
+           (#t (%im-fail "not a file import reads: a MIDI file (.mid), a SID file (.sid) or a module (.mod, .s3m, .xm, .it)")))))
 
 ; --- a SID tune's length -------------------------------------------------------
 ;
@@ -165,6 +166,7 @@
       (match ((mod-module? region) (mod-song region nm (file-dir out)))
              ((s3m-module? region) (s3m-song region nm (file-dir out)))
              ((xm-module? region) (xm-song region nm (file-dir out)))
+             ((it-module? region) (it-song region nm (file-dir out)))
              (#t (list (import-song region nm rows tune secs say) ()))))
     (def waved (List fold (fn (_ d w) (file-set-wave d (first w) (List ref 1 w))) doc (List ref 1 made)))
     (file-write! (file-add-song waved (first made)) out)

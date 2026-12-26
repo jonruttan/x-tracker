@@ -317,10 +317,10 @@
         (list "list" "x -l tracker -- list FILE" "each song of FILE: how long it lasts, its patterns and its order")
         (list "render" "x -l tracker -- render FILE -o OUT.wav" "a song played once, to a WAV file"
               "  -s NAME the song (the file's first), -w SONGS.xon waves to read")
-        (list "import" "x -l tracker -- import FILE -o OUT.xon" "a MIDI (.mid), SID (.sid), MOD (.mod), S3M (.s3m) or XM (.xm) file read into a song, added to OUT.xon"
+        (list "import" "x -l tracker -- import FILE -o OUT.xon" "a MIDI (.mid), SID (.sid), MOD (.mod), S3M (.s3m), XM (.xm) or IT (.it) file read into a song, added to OUT.xon"
               "  -s NAME the song's name (the file's); MIDI: -r N rows a beat (4);"
               "  SID: -u N the tune (its first), -t SECS how long it is played (HVSC's length, or 60);"
-              "  MOD, S3M, XM: its samples written beside OUT.xon, NAME-NN.wav")
+              "  MOD, S3M, XM, IT: its samples written beside OUT.xon, NAME-NN.wav")
         (list "help" "x -l tracker -- help [WORD]" "this help: the topics, a topic, or every entry named WORD")))
 
 ; --- the topics ----------------------------------------------------------------

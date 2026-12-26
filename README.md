@@ -381,6 +381,24 @@ position (L), tremor (T), a retrigger's volume change, the pattern loop
 (E6), the volume column's vibrato and tone portamento, and E3, E4, E5,
 E7 and E8.
 
+An Impulse Tracker module (`.it`) is read the same way, its layout from
+ITTECH.TXT and OpenMPT's notes on the format, its effects from
+OpenMPT's Effect Reference.  Each sample an instrument plays is an
+instrument here, written as a WAV file at its C5Speed, C-5 being C4
+here; compressed samples (IT 2.14 and 2.15) are read, and a ping-pong
+loop is written out.  The volume envelope is the instrument's `(env)`,
+to its sustain loop's end or its loop's, or to its end and then its
+fadeout; a note off lets it go over its `(release)`.  A note's new
+note action is kept: a note cut by the next as in the other formats,
+or one ringing on, let go or faded while the next plays, in a column of
+its own.  The duplicate checks, the past note commands (S70 to S72) and
+the new note action commands (S73 to S76) are read.  The effects are
+read as an S3M's, a unit of E, F and G 1/16 of a semitone on linear
+slides, and the vibrato half as deep unless the old effects are on.  Not
+read: the pan and pitch envelopes, the pan, the channel volume, the
+global volume past the instruments', tremolo, tremor, panbrello, the
+sample offset, the pattern loop and MIDI.
+
     HVSC_BASE=~/C64Music x -l tracker -- import tune.sid -o songs.xon
 
 Both cut the song into patterns, each written once and named again in
