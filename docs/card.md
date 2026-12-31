@@ -185,7 +185,8 @@ x -l tracker -- help /v | head -1 -> cell effect  /vD,P
 | `F11` `F12`                | the order list; the song's settings and names |
 | `F9` or `ctrl-l`           | list the folder's song files, to open one    |
 | `Enter` `Insert` on F3     | load a sound into the sample; a new sample   |
-| `F10` or `ctrl-s`, `ctrl-w` | write the file; under a name typed          |
+| `F10`                      | save under a name, in a folder listed        |
+| `ctrl-s`, `ctrl-w`         | write the file; under a name typed           |
 | `ctrl-n`                   | a new file of one empty song                 |
 | `F5`                       | play, and show what plays                    |
 | `F6` `F7` `F8`             | play the pattern; from the mark or row; stop |

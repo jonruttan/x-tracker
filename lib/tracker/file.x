@@ -198,6 +198,17 @@
         (List append (List take first-song doc) (list piece (list (lit gap) "\n\n")) (List drop first-song doc)))
       (#t (List append doc (list piece (list (lit gap) "\n")))))))
 
+; DOC with the file of each sample not named from the root named (F FILE)
+; instead: the samples of a document written to another directory.
+(def file-name-samples
+  (fn (_ doc f)
+    (List fold
+      (fn (_ d w)
+        (if (if (file-sample? w) (Str8 starts? "/" (List ref 1 (List ref 2 w))) #t) d
+          ((fn (_ s) (file-set-wave d (symbol->str (List ref 1 w)) (list (pair (lit sample) (pair (f (List ref 1 s)) (rest (rest s)))))))
+           (List ref 2 w))))
+      doc (file-waves doc))))
+
 ; The place in DOC of the (wave NAME ...) form beside the songs, or nil.
 (def %fl-wave-at
   (fn (_ doc name)
@@ -240,4 +251,4 @@
     (file-written doc)))
 
 (provide tracker/file file-form-text file-parse file-text file-songs file-song! file-add-song file-drop-song file-changed? file-written
-  file-waves file-wave-clash file-wave file-set-wave file-wave-beside? file-drop-wave file-swap-waves file-read file-write! file-sample? file-sample-at file-dir)
+  file-waves file-wave-clash file-wave file-set-wave file-wave-beside? file-drop-wave file-swap-waves file-read file-write! file-sample? file-sample-at file-dir file-name-samples)

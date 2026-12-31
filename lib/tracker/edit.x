@@ -37,7 +37,7 @@
   song-copy-instrument song-rename-instrument song-drop-instrument song-instrument-uses song-wave-players song-replace-wave song-rename-pattern
   song-drop-pattern pattern-set-instrument pattern-move-channel pattern-block pattern-paste pattern-map-block
   cell-transpose cell-gain pattern-insert-rows pattern-delete-rows pattern-slide pattern-stretch)
-(import tracker/file file-songs file-song! file-add-song file-drop-song file-changed? file-write! file-waves file-wave-clash file-wave file-set-wave file-wave-beside? file-drop-wave file-swap-waves file-sample? file-sample-at file-dir file-form-text)
+(import tracker/file file-songs file-song! file-add-song file-drop-song file-changed? file-write! file-waves file-wave-clash file-wave file-set-wave file-wave-beside? file-drop-wave file-swap-waves file-sample? file-sample-at file-dir file-form-text file-name-samples)
 (import tracker/player player-playing? player-mode player-start! player-stop! player-update! player-preview!
   player-pump! player-place player-tension! player-pace! player-waves player-waves! player-wave? player-open player-give!
   player-start-at! player-tension player-pace player-volume player-volume! player-hears? player-mute! player-solo!
@@ -46,7 +46,7 @@
 (import tracker/sample sample-copy sample-crossfade sample-pingpong? sample-cut sample-resample sample-reverse sample-invert sample-centre sample-normalise
   sample-amplify sample-silence sample-fade sample-peak sample-write! sample-setting sample-set-setting sample-loop sample-set-loop)
 (import tracker/help help-index help-topic help-topics help-on)
-(import tracker/load load-dir load-entries load-songs load-sounds)
+(import tracker/load load-dir load-in load-entries load-songs load-sounds load-absolute load-relative)
 (import tui/menu Menu)
 (import x/type/path)
 (import tracker/cell cell-parts cell-join cell-note?)
@@ -542,6 +542,23 @@
 
 ; --- commands ----------------------------------------------------------------
 
+; What a document of ST needs to be written to the file TO: its samples,
+; named from the folder of the file edited, named from TO's instead.
+(def %for-folder
+  (fn (_ st to)
+    (def from (load-dir (%get st %path)))
+    (def dir (load-dir to))
+    (if (str=? (load-absolute from) (load-absolute dir)) (fn (_ doc) doc)
+      (fn (_ doc)
+        (file-name-samples doc
+          (fn (_ file)
+            (def path (load-in from file))
+            (def named (load-relative dir path))
+            (if (null? named) (load-absolute path) named)))))))
+
+; The document written to PATH, or to the file edited when it is nil, and
+; that the file edited from then on; the steps of undo and redo follow it
+; to another folder.  Answers whether it was written.
 (def %write!
   (fn (_ st path)
     (def to (if (null? path) (%get st %path) path))
@@ -550,8 +567,14 @@
                   (if (null? e) (do (%put! st %path to) (edit-message! st (Str8 append "Written: " to)) #t)
                     (do (edit-message! st e) #f)))
                 (guard (e (if (Err err? e) (e msg) "the file cannot be written"))
-                  (do (config-backup! (%get st %config) to)
-                      (%put! st %doc (file-write! (%get st %doc) to)) ())))))))
+                  (do (def there (%for-folder st to))
+                      (def steps (fn (_ k) (List map (fn (_ s) (pair (there (first s)) (rest s))) (%get st k))))
+                      (def undo (steps %undo))
+                      (def redo (steps %redo))
+                      (config-backup! (%get st %config) to)
+                      (%put! st %doc (file-write! (there (%get st %doc)) to))
+                      (%put! st %undo undo)
+                      (%put! st %redo redo) ())))))))
 
 (def %quit!
   (fn (_ st force)
@@ -1280,7 +1303,8 @@
       ((eq? key (lit ctrl-f7)) (do (if has-pattern (%play-mark-key! st) (edit-message! st "The song has no pattern to mark.")) #t))
       ((eq? key (lit shift-f10)) (do (%render-key! st) #t))
       ((eq? key (lit f8)) (do (%stop! st) #t))
-      ((if (eq? key (lit ctrl-s)) #t (eq? key (lit f10))) (do (%write! st ()) #t))
+      ((eq? key (lit ctrl-s)) (do (%write! st ()) #t))
+      ((eq? key (lit f10)) (do (%save-page! st) #t))
       ((if (eq? key (lit f9)) #t (eq? key (lit clear)))
         (do (%files-open! st (load-dir (%get st %path)) (if (null? (%get st %path)) () (Path basename (%get st %path))) (lit song)) #t))
       ((eq? key (lit kill-word)) (do (%put! st %input (pair (lit command) (Str8 append "w " (if (null? (%get st %path)) "" (%get st %path))))) #t))
@@ -2633,12 +2657,20 @@
       (#t (%pick-key! st (if up (lit up) (lit down)))))))
 
 ; A report of the mouse, (mouse ACTION BUTTON ROW COL MODS) as Term key
-; answers it.  While a line is typed the mouse is not taken.
+; answers it.  While a line is typed the mouse is not taken, but on the
+; list of F10's page.
 (def %mouse!
   (fn (_ st m)
     (def action (List ref 1 m))
+    (def on-list
+      (fn (_)
+        (match ((null? (%get st %files)) #f)
+               ((eq? action (lit wheel)) #t)
+               ((eq? action (lit press))
+                 ((fn (_ t) (if (null? t) #f (eq? (first t) (lit files)))) (%target-at st (List ref 3 m) (List ref 4 m))))
+               (#t #f))))
     (match
-      ((not (null? (%get st %input))) ())
+      ((if (null? (%get st %input)) #f (not (on-list))) ())
       ((eq? action (lit release))
         (do (when (if (null? (%get st %drag)) #f (eq? (first (%get st %drag)) (lit envelope))) (%put! st %env-held #f))
             (%put! st %drag ())))
@@ -2665,6 +2697,7 @@
     (%put! st %input ())
     (match
       ((eq? kind (lit command)) (%command! st text))
+      ((eq? kind (lit save)) (%save-as! st (Str8 trim text)))
       ((eq? kind (lit cell)) (%put-cell! st (Str8 trim text)))
       ((eq? kind (lit effects))
         (%parts-change! st (fn (_ p) (list (first p) (List ref 1 p) (List filter (fn (_ e) (not (str=? e ""))) (Str8 split "/" (Str8 trim text))))) #t))
@@ -2707,20 +2740,23 @@
 
 ; A key while a line is typed, as x-lang's own lines take it: Enter
 ; enters it, kept in the history of its kind; Escape, or Backspace on an
-; empty line, leaves it.
+; empty line, leaves it.  The name typed on F10's page hands the keys of
+; its list to it, and Escape closes the page.
 (def %input-key!
   (fn (_ st key)
     (def f (%input-field st))
-    ((fn (_ r)
-       (match
-         ((eq? r (lit enter))
-           (do ((%input-history st) add! (history-kind (f kind)) (f line))
-               (%put! st %input (pair (f kind) (f line)))
-               (%put! st %input-at ())
-               (%input-done! st)))
-         ((eq? r (lit cancel)) (%input-close! st))
-         (#t ())))
-     (f key! key))))
+    (def saving (eq? (f kind) (lit save)))
+    (if (if saving (List includes? key %save-list-keys) #f) (%save-list! st (f line) key)
+      ((fn (_ r)
+         (match
+           ((eq? r (lit enter))
+             (do ((%input-history st) add! (history-kind (f kind)) (f line))
+                 (%put! st %input (pair (f kind) (f line)))
+                 (%put! st %input-at ())
+                 (%input-done! st)))
+           ((eq? r (lit cancel)) (do (%input-close! st) (when saving (%files-close! st))))
+           (#t ())))
+       (f key! key)))))
 
 ; An instrument's text on one line, for editing.
 (def %one-line
@@ -2934,48 +2970,115 @@
       ((eq? key (lit enter)) ((fn (_ i) (close!) (%go-song! st i) (edit-message! st "")) (%get st %pick)))
       (#t (close!)))))
 
-; --- F9 and F3: the folders and files --------------------------------------------
+; --- F9, F10 and F3: the folders and files --------------------------------------
 
-(def %files-hint "up, down: pick   Enter: open the file, or go into the folder   Escape: close")
-(def %sound-files-hint "up, down: pick   Enter: load the sound, or go into the folder   Escape: close")
+; What a list of files FOR is for: song, F9's song files to open; save,
+; (save NAME ASKED NOTE), F10's to write the song among, NAME the name
+; typed, ASKED the file whose writing over was asked about and NOTE what
+; is said of the last name entered, each nil for none; or sample,
+; (sample . NAME), F3's sound files to load as the sample NAME, nil for a
+; new one.
+(def %files-kind (fn (_ for) (if (symbol? for) for (first for))))
 
-; DIR's folders and files (tracker/load) listed in a menu (tui/menu), the
-; cursor on the entry labelled NAME, or the first.  FOR says what the
-; list is for: song, F9's song files to open; or (sample . NAME), F3's
-; sound files to load as the sample NAME, nil for a new one.  A folder
+(def %files-hints
+  (list (pair (lit song) "up, down: pick   Enter: open the file, or go into the folder   Escape: close")
+        (pair (lit sample) "up, down: pick   Enter: load the sound, or go into the folder   Escape: close")
+        (pair (lit save) "up, down: pick   Enter: take the file's name, or go into the folder   Tab: the name   Escape: close")))
+
+; DIR's folders and files (tracker/load) listed in a menu (tui/menu) for
+; FOR, the cursor on the entry labelled NAME, or the first.  A folder
 ; that cannot be listed is said, and the list stays as it was.
 (def %files-open!
   (fn (_ st dir name for)
     (%try! st "the folder cannot be listed"
       (fn (_)
-        (def entries (load-entries dir (if (eq? for (lit song)) load-songs load-sounds)))
+        (def entries (load-entries dir (if (eq? (%files-kind for) (lit sample)) load-sounds load-songs)))
         (def rows (if (null? (%get st %files)) 1 (List ref 2 (%get st %files))))
         (def m (Menu make entries 0))
         ((fn (_ i) (Menu go! m (if (null? i) 0 i) rows)) (List index-of name (List map (fn (_ e) (first e)) entries)))
         (%put! st %files (list dir m rows (List length entries) for))
-        (edit-message! st (if (eq? for (lit song)) %files-hint %sound-files-hint))
+        (edit-message! st (rest (Assoc entry (%files-kind for) %files-hints)))
         ()))))
 
 (def %files-close! (fn (_ st) (do (%put! st %files ()) (edit-message! st ""))))
 
-; A key while F9 or F3 lists a folder, as tui/menu takes it: Enter on a
-; folder lists it, the folder left under the cursor when it is the one
-; above; Enter on a file opens it or loads it, and the list closes once
-; it has; Escape closes the list.
+; A key while F9, F10 or F3 lists a folder, as tui/menu takes it: Enter
+; on a folder lists it, the folder left under the cursor when it is the
+; one above; Enter on a file opens it or loads it, and the list closes
+; once it has, or on F10 takes its name; Tab on F10 goes back to the
+; name; Escape closes the list.
 (def %files-key!
   (fn (_ st key)
     (def f (%get st %files))
     (def got (Menu key (List ref 1 f) key (List ref 2 f)))
     (def for (List ref 4 f))
+    (def kind (%files-kind for))
     (match
+      ((if (eq? kind (lit save)) (List includes? key (list (lit complete) (lit shift-tab))) #f) (%save-line! st (List ref 1 for)))
       ((null? got) ())
       ((eq? got (lit cancel)) (%files-close! st))
       ((eq? (first got) (lit up)) (%files-open! st (rest got) (Str8 append (Path basename (first f)) "/") for))
       ((eq? (first got) (lit dir)) (%files-open! st (rest got) () for))
-      ((eq? for (lit song))
+      ((eq? kind (lit song))
         (do (%open-cmd! st (list (rest got)))
             (when (%same-path? (%get st %path) (rest got)) (do (%put! st %files ()) ()))))
+      ((eq? kind (lit save)) (%save-line! st (Path basename (rest got))))
       (#t (%load-sound! st (rest for) (rest got))))))
+
+; --- F10: the song written under a name in a folder ---
+
+; The name a song is first offered: its file's, or else its own.
+(def %save-name
+  (fn (_ st) (if (null? (%get st %path)) (Str8 append (song-name (edit-song st)) ".xon") (Path basename (%get st %path)))))
+
+; F10: the folder of the file edited listed, and beneath it the name to
+; write the song under typed.
+(def %save-page!
+  (fn (_ st)
+    (def name (%save-name st))
+    (%files-open! st (load-dir (%get st %path)) name (list (lit save) name () ()))
+    (unless (null? (%get st %files)) (%save-line! st name))))
+
+; NAME put on the line under F10's list, to edit.
+(def %save-line! (fn (_ st name) (%put! st %input (pair (lit save) name))))
+
+; What F10's list is for made (save NAME ASKED NOTE).
+(def %save-for!
+  (fn (_ st name asked note) (%put! st %files (List update 4 (list (lit save) name asked note) (%get st %files)))))
+
+; The keys that leave the name typed for the list, and one of them, KEY:
+; NAME is kept, and a key that moves the list's cursor moves it.
+(def %save-list-keys (list (lit up) (lit down) (lit page-up) (lit page-down) (lit complete) (lit shift-tab)))
+(def %save-list!
+  (fn (_ st name key)
+    (def for (List ref 4 (%get st %files)))
+    (%save-for! st name (List ref 2 for) (List ref 3 for))
+    (%input-close! st)
+    (unless (List includes? key (list (lit complete) (lit shift-tab))) (%files-key! st key))))
+
+; Enter on F10's name: the song written as TEXT in the folder listed, or
+; from the root when it starts there, with .xon after a name of no
+; ending, and the page closed.  A folder's name lists that folder.  A
+; file there already, other than the one edited, is written over when
+; its name is entered again.  What stops the writing is said on the
+; page, the name kept to edit.
+(def %save-as!
+  (fn (_ st text)
+    (def f (%get st %files))
+    (def for (List ref 4 f))
+    (def path (Path norm (if (Path absolute? text) text (load-in (first f) text))))
+    (def to (if (null? (Path ext path)) (Str8 append path ".xon") path))
+    (def own? (fn (_) (if (null? (%get st %path)) #f (str=? (load-absolute to) (load-absolute (%get st %path))))))
+    (def again! (fn (_ asked note) (do (%save-for! st text asked note) (%save-line! st text))))
+    (match
+      ((str=? text "") (again! () "Type a name to write the song under."))
+      ((eq? (File type path) (lit dir))
+        (do (%files-open! st path () (list (lit save) (%save-name st) () ()))
+            (%save-line! st (%save-name st))))
+      ((if (File exists? to) (if (own?) #f (not (%same-path? (List ref 2 for) to))) #f)
+        (again! to (Str8 append (Path basename to) " is there already: Enter again writes over it.")))
+      ((%write! st to) (%put! st %files ()))
+      (#t (again! () (edit-message st))))))
 
 (def %same-path? (fn (_ a b) (if (null? a) #f (str=? a b))))
 
@@ -2996,8 +3099,7 @@
 ; taken.  The list closes and the sample is picked once it is kept.
 (def %load-sound!
   (fn (_ st name path)
-    (def songs (Path norm (load-dir (%get st %path))))
-    (def file (guard (e ()) (Path relpath songs (Path norm path))))
+    (def file (load-relative (load-dir (%get st %path)) path))
     (def word (Str8 join "-" (List filter (fn (_ s) (not (str=? s ""))) (Str8 split " " (Path basename (Path strip-ext path))))))
     (def taken (List map %wave-name (file-waves (%get st %doc))))
     (def as (match ((not (null? name)) name)

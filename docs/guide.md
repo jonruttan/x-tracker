@@ -370,7 +370,8 @@ the command line to edit, and `:effect drop 2` drops it.
 
     :w
 
-writes the file; `:w FILE` writes it to another.  The first `:w` of a
+writes the file; `:w FILE` writes it to another, and in another folder
+its samples' files are named from there.  The first `:w` of a
 session copies the file as it was to `harbour.xon.bak`.  `:wq` writes
 and leaves.  This is the whole file, the waves first:
 
@@ -468,11 +469,19 @@ the order, and the settings file binds other keys to them,
   Up, down, PgUp, PgDn, Home and End move the cursor, which starts on
   the file edited.  Enter on a folder lists it, and on a file opens it,
   as `:open FILE` does; Escape closes the list.  A click opens the entry
-  under it, and the wheel moves the cursor.  F10 or ctrl-s writes, as
-  `:w`; Shift-F10 types `:render FILE`, the file's name with `.wav`;
-  ctrl-q quits, as `:q`.  ctrl-w types `:w` and the file's name, to write
-  it under another; ctrl-n starts a new file of one empty song, as
-  `:new`, and asks twice when the song has changes not written.
+  under it, and the wheel moves the cursor.
+- F10 lists the same folder to save the song in, with the name to write
+  it under on the line beneath, the file's own to begin with.  Enter
+  writes it there, with `.xon` after a name of no ending; a file already
+  there, other than the one edited, is written over when Enter is
+  pressed again.  Tab goes to the list and back to the name, and up and
+  down go to the list too: Enter there goes into a folder, or takes a
+  file's name.  A folder's name typed lists that folder.  Escape closes
+  the page.
+- ctrl-s writes, as `:w`; Shift-F10 types `:render FILE`, the file's name
+  with `.wav`; ctrl-q quits, as `:q`.  ctrl-w types `:w` and the file's
+  name, to write it under another; ctrl-n starts a new file of one empty
+  song, as `:new`, and asks twice when the song has changes not written.
 - Alt-F1 to Alt-F8 mute channels 0 to 7 from any page, and again hear
   them.
 

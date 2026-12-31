@@ -29,7 +29,7 @@
   sample-centre sample-peak sample-normalise sample-reverse sample-crossfade sample-pingpong sample-pingpong? sample-cut sample-resample sample-peaks
   sample-wav-header sample-write! sample-setting sample-set-setting sample-loop sample-set-loop sample-root)
 (import tracker/keys keys-read)
-(import tracker/load load-dir load-entries load-songs load-sounds)
+(import tracker/load load-dir load-in load-entries load-songs load-sounds load-absolute load-relative)
 (import editor/line Line)
 (import editor/history History)
 (import tracker/field history-keep history-path history-kind)

@@ -145,6 +145,7 @@
     (match
       ((eq? kind (lit cell)) (fn (_ text) (%cell-spans st text #f)))
       ((eq? kind (lit effects)) (fn (_ text) (%cell-spans st text #t)))
+      ((eq? kind (lit save)) (fn (_ text) ()))
       (#t (fn (_ text)
             (import x/tool/syntax)
             (List flat-map
@@ -703,18 +704,21 @@
                         (if (= r row) (%style st (lit heading)) 0))))
                   (List range 0 (- thigh 1)))))))))
 
-; The heading of the list of files FOR is: F9's songs, or F3's sounds,
-; for a new sample or the sample NAME.
+; The heading of the list of files FOR is, of the folder DIR: F9's
+; songs; F10's, or what is said of the name typed; or F3's sounds, for
+; a new sample or the sample NAME.
 (def %files-title
-  (fn (_ for)
-    (match ((eq? for (lit song)) "Load")
-           ((null? (rest for)) "Load a new sample")
-           (#t (Str8 append "Load a sound for " (rest for))))))
+  (fn (_ for dir)
+    (match ((eq? for (lit song)) (Str8 append "Load  " dir))
+           ((eq? (first for) (lit save))
+             (if (null? (List ref 3 for)) (Str8 append "Save  " dir "   Enter: write   Tab: the list   Escape: close") (List ref 3 for)))
+           ((null? (rest for)) (Str8 append "Load a new sample  " dir))
+           (#t (Str8 append "Load a sound for " (rest for) "  " dir)))))
 
-; F9's or F3's list from row TOP, HIGH rows: its heading and folder on
-; the first, in the heading's colour, and its entries beneath as
-; tui/menu draws them, the rows they are drawn on kept for the keys,
-; each row a target of the mouse.
+; F9's, F10's or F3's list from row TOP, HIGH rows: its heading on the
+; first, in the heading's colour, and its entries beneath as tui/menu
+; draws them, the rows they are drawn on kept for the keys, each row a
+; target of the mouse.
 (def %draw-files!
   (fn (_ st screen top high)
     (def f (%get st %files))
@@ -723,7 +727,7 @@
     (def cols (Screen cols screen))
     (Menu go! m (Menu cursor m) rows)
     (%put! st %files (List update 2 rows f))
-    (Screen put screen top 0 (Str8 append (%files-title (List ref 4 f)) "  " (first f)) (%style st (lit heading)))
+    (Screen put screen top 0 (%files-title (List ref 4 f) (first f)) (%style st (lit heading)))
     (%target! st (lit files) (+ top 1) (+ (+ top 1) rows) 0 cols (Menu top m))
     (Tile draw (Menu tile m cols rows) screen (+ top 1) 0)))
 
@@ -794,6 +798,7 @@
       (#t (Screen cursor screen (- rows 1)
             ((%input-field st) draw! screen (- rows 1) 0 cols
               (match ((eq? (first input) (lit command)) ":")
+                     ((eq? (first input) (lit save)) "save as: ")
                      ((eq? (first input) (lit cell)) "cell: ")
                      ((eq? (first input) (lit effects)) "effects: ")
                      ((if (pair? (first input)) (eq? (first (first input)) (lit prop)) #f) (Str8 append (symbol->str (List ref 2 (first input))) ": "))
