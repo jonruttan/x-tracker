@@ -5,6 +5,7 @@ F9 as Schism Tracker's load page has it, and F3's Enter as its sample
 loader does: the folder of the file edited, its folders and song or
 sound files listed in x-lib-tui's menu, Enter going into a folder,
 opening a song as :open does or loading a sound as :sample does.
+F10 lists them over the name to write the song under.
 
 ## the folder
 
@@ -126,3 +127,84 @@ opening a song as :open does or loading a sound as :sample does.
 ```
 ---
     ((#t ("../" "kit/")) (#t ("kick-drum") "kit/kick drum.wav" "Sample kick-drum: kit/kick drum.wav. An instrument plays it with (wave kick-drum).") (#t #t 1) (#t ("kick-drum" "kick-drum-2") 1))
+
+## the save page
+
+### F10 lists the folder over the name to write: a file there is asked about once, the list picks the folder, and samples and undo follow the song
+
+```tracker
+(import x/type/path)
+(import tui/menu Menu)
+(def tmp ((fn (_ t) (if (null? t) "/tmp" t)) (Sys getenv "TMPDIR")))
+(def d (Path norm (Path join tmp "x-tracker-spec-save")))
+(def in (fn (_ n) (Path join d n)))
+(List for-each (fn (_ p) (guard (e ()) (File mkdir p))) (list d (in "a")))
+(guard (e ()) (File unlink (in "a/z.xon")))
+(sample-write! (first (Bytes of-hex "0010ff7f0080fe00")) 4 8000 (in "k.wav"))
+(File write-all (in "m.xon") "(wave k (sample \"k.wav\" 60))\n(song \"em\" (instrument a (wave k)) (pattern p (a \"C4\")) (order p))\n")
+(File write-all (in "z.xon") "(song \"zed\" (instrument a (wave sine)) (pattern p (a \"C4\")) (order p))\n")
+(def st (edit-make (file-read (in "m.xon")) (in "m.xon") ()))
+(def screen (Screen make 10 80))
+(def f (fn (_) (Vector ref 53 st)))
+(def input (fn (_) (Vector ref 12 st)))
+(def row (fn (_ i) (Str8 trim-right (Screen row-text screen i))))
+(def sample (fn (_ doc) (rest (List ref 2 (file-wave doc "k")))))
+(def name-in (fn (_ p) (song-name (first (file-songs (file-read p))))))
+(def cleared (List map (fn (_ i) 'backspace) (List range 0 5)))
+(spec-keys! st (list "-" 'f10))
+(spec-draw! st screen)
+(def page (list (Str8 starts? "Save  " (row 2)) (List map row (List range 3 7)) (row 9) (Menu cursor (List ref 1 (f)))))
+(spec-keys! st (List append cleared (list "z" 'enter)))
+(spec-draw! st screen)
+(def asked (list (row 2) (row 9) (name-in (in "z.xon"))))
+(spec-keys! st (list 'complete 'up 'enter))
+(def folder (list (input) (str=? (first (f)) (in "a"))))
+(spec-keys! st (list 'complete 'enter))
+(def written (list (f) (input) (str=? (Vector ref 1 st) (in "a/z.xon")) (file-changed? (edit-doc st))
+                   (sample (edit-doc st)) (sample (file-read (in "a/z.xon")))))
+(spec-keys! st (list 'ctrl-z))
+(def undone (list (sample (edit-doc st)) (pattern-cell (song-pattern (edit-song st) "p") 0 0)))
+(spec-keys! st (list 'f10 'enter))
+(def own (list (f) (file-changed? (edit-doc st))))
+(spec-keys! st (List append (list 'f10) cleared (list "../m" 'enter)))
+(def there (list (null? (f)) (input)))
+(spec-keys! st (list 'enter))
+(def back (list (f) (str=? (Vector ref 1 st) (in "m.xon")) (sample (file-read (in "m.xon")))))
+(List for-each write (list page asked folder written undone own there back))
+```
+---
+    (#t ("../" "a/" "m.xon" "z.xon") "save as: m.xon" 2)("z.xon is there already: Enter again writes over it." "save as: z" "zed")(() #t)(() () #t #f ("../k.wav" 60) ("../k.wav" 60))(("../k.wav" 60) "C4")(() #f)(#f ('save . "../m"))(() #t ("k.wav" 60))
+
+### a click on F10's list takes a file's name, a folder's name typed lists it, a song of no file is offered its own name
+
+```tracker
+(import x/type/path)
+(def tmp ((fn (_ t) (if (null? t) "/tmp" t)) (Sys getenv "TMPDIR")))
+(def d (Path norm (Path join tmp "x-tracker-spec-save-mouse")))
+(def in (fn (_ n) (Path join d n)))
+(List for-each (fn (_ p) (guard (e ()) (File mkdir p))) (list d (in "a")))
+(def text "(song \"em\" (instrument a (wave sine)) (pattern p (a \"C4\")) (order p))\n")
+(List for-each (fn (_ n) (File write-all (in n) text)) (list "m.xon" "z.xon"))
+(def st (edit-make (file-read (in "m.xon")) (in "m.xon") ()))
+(def screen (Screen make 10 80))
+(def state (fn (_) (list (Vector ref 12 st) (if (null? (Vector ref 53 st)) () (Path basename (first (Vector ref 53 st)))))))
+(def click (fn (_ r) (list 'mouse 'press 'left r 2 ())))
+(spec-keys! st (list 'f10))
+(spec-draw! st screen)
+(spec-keys! st (list (click 1)))
+(def outside (state))
+(spec-keys! st (list (click 6)))
+(def clicked (state))
+(spec-keys! st (List append (List map (fn (_ i) 'backspace) (List range 0 5)) (list 'enter)))
+(spec-draw! st screen)
+(def empty (Str8 trim-right (Screen row-text screen 2)))
+(spec-keys! st (list "a" 'enter))
+(def folder (state))
+(spec-keys! st (list 'escape))
+(def closed (state))
+(def new (edit-make (file-parse text) () ()))
+(spec-keys! new (list 'f10))
+(write (list outside clicked empty folder closed (Vector ref 12 new)))
+```
+---
+    ((('save . "m.xon") "x-tracker-spec-save-mouse") (('save . "z.xon") "x-tracker-spec-save-mouse") "Type a name to write the song under." (('save . "m.xon") "a") (() ()) ('save . "em.xon"))

@@ -34,7 +34,8 @@
         (list (list (lit page-song)) "F12 Alt-7" "the song's settings, its names and its effects: Enter edits one, Delete drops it")
         (list () ":page NAME" "the page named, or the one its name starts with: :page o the order")
         (list () "F9 ctrl-l" "the folder's folders and song files: Enter opens one, as :open, or goes into a folder; Escape closes")
-        (list () "F10 ctrl-s" "write the file, as :w")
+        (list () "F10" "write the song under a name in a folder: Enter writes, Tab goes to the list of the folder and back, Escape closes")
+        (list () "ctrl-s" "write the file, as :w")
         (list () "ctrl-w" "write it under a name typed: :w and the file's name, to change")
         (list () "ctrl-n" "a new file of one empty song, as :new")
         (list () "Shift-F10" "render the song to a WAV file: :render FILE typed, the file's name with .wav")
@@ -153,7 +154,7 @@
 ; The commands, each an entry, grouped under headings.
 (def %hp-commands
   (list "The file"
-        (list "w" ":w [FILE]" "write the file, or to FILE; a .bak of it is kept first (:set backup)")
+        (list "w" ":w [FILE]" "write the file, or to FILE, its samples named from there; a .bak of it is kept first (:set backup)")
         (list "q" ":q" "quit; refused once while there are changes not written")
         (list "q!" ":q!" "quit, the changes lost")
         (list "wq" ":wq [FILE]  :x [FILE]" "write, then quit")
