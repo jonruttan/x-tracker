@@ -19,6 +19,9 @@
 ; and files (x-lib-tui#3).
 (requires-bundle "tui" "v0.3.0" "jonruttan/x-lib-tui")
 
+; v0.1.1: window/sdl's Sdl, the audio device the song is played on.
+(requires-bundle "window" "v0.1.1" "jonruttan/x-lib-window")
+
 ; v0.60.0: the bundle shape (x-lang#1420), lib/tracker/ and the entry
 ; tracker/run; (Bundle root "tracker") in place of %lang-root (x-lang#1421);
 ; a program's definitions shadow the library's (x-lang#1406); and

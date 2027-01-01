@@ -23,7 +23,7 @@
 
 (import x/sys/opts)
 (import x/sys/gc)
-(import x/sys/sdl)
+(import window/sdl)
 (import x/repl/term)
 (import x/audio/tracker)
 (import x/core/doors int/ int%)
